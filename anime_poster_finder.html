@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anime Poster Finder</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#e9eaf2;background:#11131a}
+*{box-sizing:border-box}body{margin:0;padding:28px 18px}
+main{max-width:1200px;margin:auto}
+h1{margin:0 0 8px;font-size:clamp(25px,4vw,36px)}
+.sub{color:#a9adbd;margin:0 0 22px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#1b1e29;padding:14px;border:1px solid #303545;border-radius:14px}
+button,input,select{font:inherit;border-radius:9px;border:1px solid #3b4255;padding:10px 12px;background:#242938;color:#fff}
+button{cursor:pointer;background:#7665e8;border-color:#7665e8;font-weight:650}
+button:disabled{opacity:.5;cursor:not-allowed}
+input{flex:1;min-width:220px}
+select{min-width:160px}
+.status{margin:16px 2px;color:#b9bfd0;font-size:14px}
+progress{width:100%;height:9px;accent-color:#8c7cff}
+.summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.summary:empty{display:none}
+.summary-panel{background:#1b1e29;border:1px solid #303545;border-radius:13px;padding:14px 18px;min-width:0}
+.summary-panel h2{margin:0 0 10px;font-size:17px}
+.summary-panel.found h2{color:#78d7a5}
+.summary-panel.missing h2{color:#ff9a9a}
+.summary-note{width:100%;height:360px;resize:vertical;border:1px solid #303545;border-radius:9px;padding:12px;background:#11131a;color:#dfe2ef;font:13px/1.55 Consolas,"Courier New",monospace;white-space:pre-wrap;overflow:auto}
+.keyword-toolbar{display:grid;grid-template-columns:minmax(220px,1fr) 160px auto auto;gap:10px;margin-top:16px;background:#1b1e29;padding:14px;border:1px solid #303545;border-radius:14px}
+.json-panel{margin-top:16px;background:#1b1e29;border:1px solid #303545;border-radius:13px;padding:14px 18px}
+.json-panel h2{margin:0 0 10px;font-size:17px}
+#jsonOutput,#listJsonOutput,#characterJsonOutput{width:100%;height:420px;resize:vertical;border:1px solid #303545;border-radius:9px;padding:12px;background:#11131a;color:#dfe2ef;font:12px/1.5 Consolas,"Courier New",monospace}
+#characterPanel .keyword-toolbar{grid-template-columns:minmax(220px,1fr) auto}
+.json-actions{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.summary-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;margin:16px 0 0;border-bottom:1px solid #303545}
+.tab-button{border-radius:9px 9px 0 0;border-bottom:none;background:#242938;color:#b9bfd0}
+.tab-button.active{background:#7665e8;border-color:#7665e8;color:#fff}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;margin-top:20px}
+.card{overflow:hidden;background:#1b1e29;border:1px solid #303545;border-radius:13px}
+.poster{height:285px;background:#252a38;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.poster img{width:100%;height:100%;object-fit:cover}
+.banner{height:120px;background:#252a38;overflow:hidden;border-bottom:1px solid #303545}
+.banner img{width:100%;height:100%;object-fit:cover}
+.noimg{color:#858da3;font-size:13px;padding:20px;text-align:center}
+.info{padding:12px}
+.actual{font-weight:700;font-size:14px;line-height:1.4;margin-bottom:8px}
+.original{font-size:12px;color:#b5bbcc;line-height:1.45}
+.tag{display:inline-block;margin-top:9px;font-size:11px;padding:4px 7px;border-radius:20px;background:#2c3150;color:#c9c3ff}
+.links{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.links a{font-size:12px;color:#bcb3ff;text-decoration:none}
+.links a:hover{text-decoration:underline}
+.empty{padding:32px;text-align:center;color:#9299ac;border:1px dashed #3b4255;border-radius:12px;grid-column:1/-1}
+footer{margin:25px 0 8px;color:#82899d;font-size:12px;line-height:1.6}
+@media(max-width:500px){body{padding:20px 12px}.keyword-toolbar{grid-template-columns:1fr}.summary{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.poster{height:235px}.info{padding:10px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Anime Poster Finder</h1>
+  <p class="sub">Cari poster dan banner anime dari daftar quiz bot menggunakan AniList atau MyAnimeList CDN.</p>
+  <div class="tabs" role="tablist">
+    <button class="tab-button active" id="mainTab" role="tab" aria-selected="true">Daftar anime</button>
+    <button class="tab-button" id="keywordTab" role="tab" aria-selected="false">Cari berdasarkan keyword</button>
+    <button class="tab-button" id="characterTab" role="tab" aria-selected="false">Karakter acak</button>
+  </div>
+  <div class="status" id="status">Siap mencari 73 entri anime.</div>
+  <progress id="progress" value="0" max="73"></progress>
+  <section class="tab-panel active" id="mainPanel" role="tabpanel">
+    <div class="toolbar">
+      <button id="startBtn">Mulai cari semua anime</button>
+      <input id="filterInput" type="search" placeholder="Filter nama anime...">
+      <select id="viewFilter">
+        <option value="all">Semua hasil</option>
+        <option value="found">Ditemukan</option>
+        <option value="missing">Tidak ditemukan</option>
+      </select>
+      <input id="txtFileInput" type="file" accept=".txt,text/plain" aria-label="Pilih daftar anime TXT">
+      <button id="loadTxtBtn" title="Mengganti daftar saat ini dengan nama dari file TXT">Muat TXT</button>
+    </div>
+    <div class="summary-actions">
+      <button id="downloadFoundTxtBtn">Unduh Ditemukan (.txt)</button>
+      <button id="downloadMissingTxtBtn">Unduh Gagal Ditemukan (.txt)</button>
+      <button id="removeMissingBtn">Hapus gagal dari daftar</button>
+    </div>
+    <section class="json-panel" id="listJsonPanel" hidden>
+      <h2 id="listJsonTitle">JSON hasil pencarian daftar anime</h2>
+      <div class="json-actions">
+        <button id="copyListJsonBtn">Salin JSON</button>
+        <button id="downloadListJsonBtn">Unduh list_anime.json</button>
+      </div>
+      <textarea id="listJsonOutput" readonly></textarea>
+    </section>
+    <section class="summary" id="summary"></section>
+    <section class="grid" id="results">
+      <div class="empty">Klik tombol “Mulai cari semua anime” untuk memulai.</div>
+    </section>
+  </section>
+  <section class="tab-panel" id="keywordPanel" role="tabpanel">
+    <div class="keyword-toolbar">
+      <input id="keywordInput" type="search" placeholder="Cari semua judul berdasarkan keyword, contoh: Naruto">
+      <select id="sourceSelect" aria-label="Sumber poster">
+        <option value="anilist">AniList</option>
+        <option value="mal">MyAnimeList</option>
+      </select>
+      <button id="keywordBtn">Cari keyword</button>
+      <button id="addKeywordBtn" title="Tambahkan judul hasil pencarian ke daftar">Tambahkan ke daftar</button>
+    </div>
+    <section class="json-panel" id="jsonPanel" hidden>
+      <h2 id="jsonTitle">Hasil pencarian JSON</h2>
+      <div class="json-actions">
+        <button id="copyJsonBtn">Salin JSON</button>
+        <button id="downloadJsonBtn">Unduh JSON</button>
+        <button id="downloadKeywordTxtBtn">Unduh TXT</button>
+        <button id="clearKeywordResultsBtn">Hapus semua hasil</button>
+      </div>
+      <textarea id="jsonOutput" readonly></textarea>
+    </section>
+    <section class="grid" id="keywordResults">
+      <div class="empty">Masukkan keyword untuk mencari seluruh judul.</div>
+    </section>
+  </section>
+  <section class="tab-panel" id="characterPanel" role="tabpanel">
+    <div class="keyword-toolbar">
+      <input id="characterJsonFile" type="file" accept=".json,application/json" aria-label="Pilih file list_anime.json">
+      <button id="randomCharactersBtn">Ambil 1 karakter per anime</button>
+    </div>
+    <p class="sub">Pilih list_anime.json, atau kosongkan pilihan untuk memuat file dari folder aplikasi. Hasil tanpa nama atau gambar dan nama karakter yang sudah dipakai akan dilewati.</p>
+    <progress id="characterProgress" value="0" max="1"></progress>
+    <section class="json-panel" id="characterJsonPanel" hidden>
+      <h2 id="characterJsonTitle">Hasil karakter acak</h2>
+      <div class="json-actions">
+        <button id="downloadCharactersJsonBtn">Unduh random_characters.json</button>
+      </div>
+      <textarea id="characterJsonOutput" readonly></textarea>
+    </section>
+    <section class="grid" id="characterResults">
+      <div class="empty">Muat list_anime.json untuk mengambil karakter acak.</div>
+    </section>
+  </section>
+  <footer>
+    Sumber data: AniList atau MyAnimeList melalui Jikan API. Pencarian memerlukan koneksi internet. Gambar MyAnimeList diambil dari CDN MyAnimeList dan JSON menyertakan URL poster aslinya.
+  </footer>
+</main>
+<script>
+const animeList = [
+"Naruto","SAO","AOT","Girl und Panzer","Nekopara","Goutoubun",
+"Love live,Bang Dream Idol Master","Kancolle","Umamusume","K-On","JOJO",
+"kusuriya","Saga of tanya the evil","Blue archives","Project sekai the movie",
+"Arknek","HAIKYUU","Sousei No Onmyouji","Fire Force","Date A Live",
+"Bang Dream MYGO!!!","Eighty Six","Kanata No Astra","Vivy: Fluorite Eye's Song",
+"toaru majutsu no index","Erased","Buddy Complex","Chi: Chikyuu no undou ni tsuite",
+"Bang Dream Ave Mujica","Bang Dream Roselia","Bang Dream 1,2, season",
+"Little buster","Angel beats!","Clannad","Kanon","Air","Planetarian","Rewrite",
+"Summer pocket","Prima doll","Kamisama ni natta hi","Angel Beats","Vinland Saga",
+"Fairy tail","Tenmaku no Jaadugar","Kore kaite shine","Yomi no tsugai",
+"World is dancing","Neko to ryuu","Tongari boushino atelier","Medalist",
+"OPM.pptx","Yofukashi no uta","Witch watch","Takopii","Unnamed memory",
+"Kyokou suiri","Fumetsu no anata e","Otome game no hametsu","Dr stone",
+"Bleach","MF Ghost","Birdie Wing","Hanebado","Terraformars","Tensura",
+"Hellsing","Ginga Eiyuu densetsu: Die Neue These","Nippon sangoku",
+"Mahou shoujo ni akogarete","Black bullet","Grand Blue","Summer Pocket"
+];
+
+try {
+  const storedAnimeList = JSON.parse(localStorage.getItem("animePosterFinderList") || "null");
+  if (Array.isArray(storedAnimeList) && storedAnimeList.length) {
+    animeList.splice(0, animeList.length, ...storedAnimeList);
+  }
+} catch (error) {
+  console.warn("Daftar anime tersimpan tidak dapat dibaca:", error);
+}
+
+const aliases = {
+  "SAO":"Sword Art Online",
+  "AOT":"Shingeki no Kyojin",
+  "Goutoubun":"The Quintessential Quintuplets",
+  "kusuriya":"Kusuriya no Hitorigoto",
+  "Saga of tanya the evil":"Youjo Senki",
+  "Arknek":"Arknights",
+  "HAIKYUU":"Haikyuu!!",
+  "toaru majutsu no index":"Toaru Majutsu no Index",
+  "Chi: Chikyuu no undou ni tsuite":"Chi. Chikyuu no Undou ni Tsuite",
+  "Bang Dream 1,2, season":"BanG Dream!",
+  "Little buster":"Little Busters!",
+  "Summer pocket":"Summer Pockets",
+  "OPM.pptx":"One Punch Man",
+  "Takopii":"Takopii no Genzai",
+  "Otome game no hametsu":"Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta..."
+};
+
+const results = [];
+let keywordSearchResults = [];
+let keywordSearchText = "";
+let listSearchSource = "anilist";
+let characterSearchResults = [];
+let characterSearchStats = {total:0,noCharacterData:0,duplicateName:0,animeNotReturned:0,requestFailed:0,imageUnavailable:0};
+let aniListRequestQueue = Promise.resolve();
+let lastAniListRequestAt = 0;
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+$("status").textContent = `Siap mencari ${animeList.length} entri anime.`;
+$("progress").max = animeList.length;
+
+async function requestAniListNow(query, variables) {
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let response;
+    try {
+      response = await fetch("https://graphql.anilist.co", {
+        method:"POST",
+        headers:{"Content-Type":"application/json","Accept":"application/json"},
+        body:JSON.stringify({query,variables})
+      });
+    } catch (error) {
+      lastError = error;
+      if (attempt < 2) {
+        await sleep((attempt + 1) * 4000);
+        continue;
+      }
+      break;
+    }
+
+    if (response.status === 429) {
+      lastError = new Error("HTTP 429");
+      if (attempt < 2) {
+        await sleep((attempt + 1) * 5000);
+        continue;
+      }
+      break;
+    }
+    if (!response.ok) {
+      const error = new Error("HTTP " + response.status);
+      error.stopBatch = true;
+      throw error;
+    }
+
+    const json = await response.json();
+    if (json.errors?.length) {
+      const error = new Error(json.errors.map(item => item.message).join("; "));
+      error.stopBatch = true;
+      throw error;
+    }
+    return json;
+  }
+
+  const error = new Error(
+    `AniList menolak request setelah beberapa percobaan (${lastError?.message || "kemungkinan rate limit, CORS, atau jaringan"}). Hasil sementara disimpan; tunggu sebentar lalu coba lagi.`
+  );
+  error.stopBatch = true;
+  throw error;
+}
+
+function requestAniList(query, variables) {
+  const request = aniListRequestQueue.then(async () => {
+    const wait = Math.max(0, 2200 - (Date.now() - lastAniListRequestAt));
+    if (wait) await sleep(wait);
+    lastAniListRequestAt = Date.now();
+    return requestAniListNow(query, variables);
+  });
+  aniListRequestQueue = request.then(() => undefined, () => undefined);
+  return request;
+}
+
+async function searchAniList(query) {
+  const gql = `query ($search: String) {
+    Page(page: 1, perPage: 20) {
+      media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
+        id
+        title { romaji english native }
+        coverImage { large extraLarge }
+        bannerImage
+        siteUrl
+        format
+        seasonYear
+      }
+    }
+  }`;
+  const json = await requestAniList(gql, {search:query});
+  const mediaItems = json.data?.Page?.media || [];
+  if (!mediaItems.length) return null;
+
+  const normalizeTitle = value => String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "")
+    .replace(/(?:toubun)/g, "toubun");
+
+  const target = normalizeTitle(query);
+  const alternatives = [
+    normalizeTitle(query),
+    normalizeTitle(query.replace(/^5-/, "Go-")),
+    normalizeTitle(query.replace(/^go-/, "5-"))
+  ].filter(Boolean);
+
+  const scored = mediaItems.map(media => {
+    const titles = [
+      normalizeTitle(media.title?.romaji),
+      normalizeTitle(media.title?.english),
+      normalizeTitle(media.title?.native)
+    ];
+    let score = 0;
+    for (const title of titles) {
+      if (alternatives.includes(title)) score += 100;
+      if (title && alternatives.some(alternative => title.includes(alternative) || alternative.includes(title))) score += 50;
+    }
+    if (media.format === "TV") score += 5;
+    if (media.seasonYear) score += 1;
+    return {media,score};
+  });
+  scored.sort((a,b) => b.score - a.score);
+  return scored[0].media;
+}
+
+async function searchAniListByKeyword(keyword) {
+  const gql = `query ($search: String, $page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      pageInfo { total currentPage lastPage hasNextPage }
+      media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
+        id
+        title { romaji english native }
+        format
+        status
+        season
+        seasonYear
+        episodes
+        duration
+        genres
+        isAdult
+        coverImage { large extraLarge }
+        bannerImage
+        siteUrl
+      }
+    }
+  }`;
+  const items = [];
+  let page = 1;
+  let lastPage = 1;
+  do {
+    const json = await requestAniList(gql, {search:keyword,page,perPage:50});
+    const pageData = json.data?.Page;
+    if (!pageData) break;
+    items.push(...(pageData.media || []));
+    lastPage = pageData.pageInfo?.lastPage || page;
+    page++;
+  } while (page <= lastPage);
+
+  const unique = new Map();
+  for (const item of items) unique.set(item.id, item);
+  return [...unique.values()];
+}
+
+async function loadAnimeFromListJson() {
+  const file = $("characterJsonFile").files?.[0];
+  if (file) return JSON.parse(await file.text());
+
+  const response = await fetch("./list_anime.json");
+  if (!response.ok) throw new Error(`Tidak bisa memuat list_anime.json (HTTP ${response.status}). Pilih file secara manual.`);
+  return response.json();
+}
+
+function getCharacterAnimeEntries(payload) {
+  if (payload.source && !/anilist/i.test(payload.source)) {
+    throw new Error("File ini bukan hasil dari AniList. ID anime MyAnimeList tidak dapat dipakai untuk mengambil karakter.");
+  }
+  if (!Array.isArray(payload.anime)) {
+    throw new Error("Format JSON tidak valid: properti anime harus berupa list.");
+  }
+
+  return payload.anime
+    .filter(item => item.status === "found" && Number.isInteger(Number(item.result?.id)) && Number(item.result.id) > 0)
+    .map(item => ({
+      id:Number(item.result.id),
+      input:item.input || "",
+      title:item.result.title?.english || item.result.title?.romaji || item.input || "Tanpa judul",
+      animeUrl:item.result.siteUrl || null
+    }));
+}
+
+function normalizeCharacterName(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function hasUsableCharacterImage(imageUrl) {
+  return typeof imageUrl === "string" &&
+    imageUrl.length > 0 &&
+    !/(?:default|no[-_]?image|placeholder|missing)/i.test(imageUrl);
+}
+
+function pickUniqueCharacter(animeItem, media, usedCharacterNames, usedCharacterIds) {
+  const candidates = (media.characters?.edges || []).map(edge => {
+    const node = edge.node;
+    const nameKeys = [
+      node?.name?.full,
+      node?.name?.native,
+      ...(Array.isArray(node?.name?.alternative) ? node.name.alternative : [])
+    ].map(normalizeCharacterName).filter(Boolean);
+    return {edge,nameKeys};
+  }).filter(candidate =>
+    candidate.edge.node?.id &&
+    hasUsableCharacterImage(candidate.edge.node.image?.large) &&
+    candidate.nameKeys.length
+  );
+  const uniqueCandidates = candidates.filter(candidate =>
+    !usedCharacterIds.has(candidate.edge.node.id) &&
+    !candidate.nameKeys.some(name => usedCharacterNames.has(name))
+  );
+  if (!uniqueCandidates.length) {
+    return {selected:false,hasUsableCandidate:candidates.length > 0};
+  }
+
+  const selected = uniqueCandidates[Math.floor(Math.random() * uniqueCandidates.length)];
+  const characterName = selected.edge.node.name?.full || selected.edge.node.name?.native;
+  selected.nameKeys.forEach(name => usedCharacterNames.add(name));
+  usedCharacterIds.add(selected.edge.node.id);
+  characterSearchResults.push({
+    anime:{
+      ...animeItem,
+      title:media.title?.english || media.title?.romaji || animeItem.title,
+      animeUrl:media.siteUrl || animeItem.animeUrl
+    },
+    character:{
+      id:selected.edge.node.id,
+      name:characterName,
+      nativeName:selected.edge.node.name?.native || null,
+      image:selected.edge.node.image.large,
+      siteUrl:selected.edge.node.siteUrl || null,
+      role:selected.edge.role || null
+    }
+  });
+  return {selected:true,hasUsableCandidate:true};
+}
+
+function createCharacterSearchJson() {
+  return {
+    source:"AniList",
+    selection:"Satu karakter acak yang memiliki nama dan gambar; nama karakter dibuat unik",
+    total:characterSearchStats.total,
+    selected:characterSearchResults.length,
+    skipped:{
+      noCharacterData:characterSearchStats.noCharacterData,
+      duplicateName:characterSearchStats.duplicateName,
+      animeNotReturned:characterSearchStats.animeNotReturned,
+      requestFailed:characterSearchStats.requestFailed,
+      imageUnavailable:characterSearchStats.imageUnavailable
+    },
+    characters:characterSearchResults.map(item => ({
+      anime:{
+        id:item.anime.id,
+        input:item.anime.input,
+        title:item.anime.title,
+        siteUrl:item.anime.animeUrl
+      },
+      character:item.character
+    }))
+  };
+}
+
+function renderCharacterJson() {
+  const payload = createCharacterSearchJson();
+  $("characterJsonTitle").textContent = `Karakter acak — ${payload.selected}/${payload.total} anime`;
+  $("characterJsonOutput").value = JSON.stringify(payload, null, 2);
+}
+
+function renderCharacterResults() {
+  const container = $("characterResults");
+  if (!characterSearchResults.length) {
+    container.innerHTML = '<div class="empty">Tidak ada karakter unik dengan nama dan gambar yang tersedia.</div>';
+    return;
+  }
+  container.innerHTML = characterSearchResults.map(item => {
+    const animeTitle = item.anime.title;
+    const character = item.character;
+    const image = character.image;
+    return `<article class="card">
+      <div class="poster"><img class="character-image" data-character-id="${escapeHtml(String(character.id))}" loading="lazy" src="${escapeHtml(image)}" alt="${escapeHtml(character.name)}"></div>
+      <div class="info">
+        <div class="original">Anime: <strong>${escapeHtml(animeTitle)}</strong></div>
+        <div class="actual">${escapeHtml(character.name)}</div>
+        <span class="tag">${escapeHtml(character.role || "Karakter")}</span>
+        <div class="links">${item.anime.animeUrl ? `<a href="${escapeHtml(item.anime.animeUrl)}" target="_blank" rel="noopener">Anime ↗</a>` : ""}${character.siteUrl ? `<a href="${escapeHtml(character.siteUrl)}" target="_blank" rel="noopener">Karakter ↗</a>` : ""}</div>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+async function findRandomCharacters() {
+  const button = $("randomCharactersBtn");
+  button.disabled = true;
+  button.textContent = "Mengambil karakter...";
+  $("characterJsonPanel").hidden = false;
+  characterSearchResults = [];
+  characterSearchStats = {total:0,noCharacterData:0,duplicateName:0,animeNotReturned:0,requestFailed:0,imageUnavailable:0};
+  $("characterJsonOutput").value = "";
+  $("characterProgress").value = 0;
+  $("characterProgress").max = 1;
+  $("characterResults").innerHTML = '<div class="empty">Memuat daftar anime...</div>';
+
+  try {
+    const payload = await loadAnimeFromListJson();
+    const anime = getCharacterAnimeEntries(payload);
+    if (!anime.length) throw new Error("Tidak ada anime berstatus found dengan AniList ID di file JSON.");
+
+    characterSearchStats.total = anime.length;
+    $("characterProgress").max = anime.length;
+    $("characterProgress").value = 0;
+    renderCharacterJson();
+
+    const query = `query ($ids: [Int], $characterPage: Int) {
+      Page(page: 1, perPage: 10) {
+        media(id_in: $ids, type: ANIME) {
+          id
+          title { romaji english }
+          siteUrl
+          characters(page: $characterPage, perPage: 25, sort: FAVOURITES_DESC) {
+            pageInfo { lastPage }
+            edges {
+              role
+              node {
+                id
+                name { full native alternative }
+                image { large }
+                siteUrl
+              }
+            }
+          }
+        }
+      }
+    }`;
+    const batchSize = 10;
+    const usedCharacterNames = new Set();
+    const usedCharacterIds = new Set();
+
+    for (let offset = 0; offset < anime.length; offset += batchSize) {
+      const batch = anime.slice(offset, offset + batchSize);
+      $("status").textContent = `Mencari karakter untuk anime ${offset + 1}-${Math.min(offset + batch.length, anime.length)} dari ${anime.length}...`;
+      const responseJson = await requestAniList(query, {
+        ids:batch.map(item => item.id),
+        characterPage:1
+      });
+      const mediaById = new Map((responseJson.data?.Page?.media || []).map(media => [media.id, media]));
+      let pending = [];
+      batch.forEach((animeItem, batchIndex) => {
+        const media = mediaById.get(animeItem.id);
+        if (!media) {
+          characterSearchStats.animeNotReturned++;
+          return;
+        }
+        const state = {
+          anime:animeItem,
+          lastPage:media.characters?.pageInfo?.lastPage || 1,
+          sawUsableCandidate:false
+        };
+        const selection = pickUniqueCharacter(animeItem, media, usedCharacterNames, usedCharacterIds);
+        state.sawUsableCandidate = selection.hasUsableCandidate;
+        if (selection.selected) return;
+        if (state.lastPage > 1) {
+          pending.push(state);
+        } else if (state.sawUsableCandidate) {
+          characterSearchStats.duplicateName++;
+        } else {
+          characterSearchStats.noCharacterData++;
+        }
+      });
+
+      let characterPage = 2;
+      while (pending.length) {
+        const active = pending.filter(state => state.lastPage >= characterPage);
+        pending.filter(state => state.lastPage < characterPage).forEach(state => {
+          if (state.sawUsableCandidate) characterSearchStats.duplicateName++;
+          else characterSearchStats.noCharacterData++;
+        });
+        if (!active.length) break;
+
+        const nextPageJson = await requestAniList(query, {
+          ids:active.map(state => state.anime.id),
+          characterPage
+        });
+        const nextMediaById = new Map((nextPageJson.data?.Page?.media || []).map(media => [media.id, media]));
+        const nextPending = [];
+        for (const state of active) {
+          const media = nextMediaById.get(state.anime.id);
+          if (!media) {
+            characterSearchStats.animeNotReturned++;
+            continue;
+          }
+          const selection = pickUniqueCharacter(state.anime, media, usedCharacterNames, usedCharacterIds);
+          state.sawUsableCandidate = state.sawUsableCandidate || selection.hasUsableCandidate;
+          if (selection.selected) continue;
+          if (characterPage >= state.lastPage) {
+            if (state.sawUsableCandidate) characterSearchStats.duplicateName++;
+            else characterSearchStats.noCharacterData++;
+          } else {
+            nextPending.push(state);
+          }
+        }
+        pending = nextPending;
+        characterPage++;
+        $("characterProgress").value = Math.min(offset + batch.length - pending.length, anime.length);
+        $("status").textContent = `Mencari karakter unik dari halaman AniList ${characterPage - 1}; ${pending.length} anime masih perlu kandidat tambahan.`;
+      }
+
+      $("characterProgress").value = Math.min(offset + batch.length, anime.length);
+      renderCharacterJson();
+      renderCharacterResults();
+    }
+
+    $("status").textContent = `Selesai: ${characterSearchResults.length}/${anime.length} karakter unik dengan gambar. Dilewati: ${characterSearchStats.noCharacterData} tanpa data, ${characterSearchStats.duplicateName} nama duplikat, ${characterSearchStats.animeNotReturned} anime tidak ditemukan.`;
+  } catch (error) {
+    console.error("Gagal mengambil karakter anime:", error);
+    if (characterSearchStats.total) {
+      const accounted = characterSearchResults.length +
+        characterSearchStats.noCharacterData +
+        characterSearchStats.duplicateName +
+        characterSearchStats.animeNotReturned +
+        characterSearchStats.imageUnavailable;
+      characterSearchStats.requestFailed = Math.max(0, characterSearchStats.total - accounted);
+    }
+    $("status").textContent = `Pencarian karakter terhenti: ${error.message}`;
+    if (characterSearchStats.total) {
+      renderCharacterJson();
+      renderCharacterResults();
+    } else {
+      $("characterResults").innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = "Ambil 1 karakter per anime";
+  }
+}
+
+function normalizeMyAnimeListItem(item) {
+  return {
+    id:item.mal_id,
+    title:{
+      romaji:item.title || null,
+      english:item.title_english || null,
+      native:item.title_japanese || null
+    },
+    format:item.type || null,
+    status:item.status || null,
+    season:item.season || null,
+    seasonYear:item.year || null,
+    episodes:item.episodes || null,
+    duration:item.duration || null,
+    genres:(item.genres || []).map(genre => genre.name),
+    isAdult:item.rating ? /R\+|Rx/i.test(item.rating) : false,
+    coverImage:{
+      large:item.images?.jpg?.large_image_url || item.images?.jpg?.image_url || null,
+      extraLarge:item.images?.jpg?.large_image_url || item.images?.jpg?.image_url || null
+    },
+    bannerImage:null,
+    siteUrl:item.url || null,
+    source:"MyAnimeList",
+    malId:item.mal_id
+  };
+}
+
+async function searchMyAnimeList(query) {
+  const response = await fetch(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(query)}&limit=10&sfw=true`);
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  const json = await response.json();
+  const item = json.data?.[0];
+  return item ? normalizeMyAnimeListItem(item) : null;
+}
+
+async function searchMyAnimeListByKeyword(keyword) {
+  const items = [];
+  let page = 1;
+  let lastPage = 1;
+  do {
+    const response = await fetch(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(keyword)}&page=${page}&limit=25&sfw=true`);
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const json = await response.json();
+    if (json.status === 429) throw new Error("MyAnimeList dibatasi. Tunggu sebentar lalu coba lagi.");
+    items.push(...(json.data || []).map(normalizeMyAnimeListItem));
+    lastPage = json.pagination?.last_visible_page || page;
+    if (json.pagination?.has_next_page) {
+      page++;
+      await sleep(1100);
+    } else {
+      break;
+    }
+  } while (page <= lastPage);
+
+  const unique = new Map();
+  for (const item of items) unique.set(item.id, item);
+  return [...unique.values()];
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+function downloadTextFile(content, fileName, mimeType) {
+  const blob = new Blob([content], {type:mimeType || "text/plain;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function safeFileName(value) {
+  return (value || "anime")
+    .replace(/[^a-z0-9]+/gi, "-")
+    .replace(/^-|-$/g, "")
+    .toLowerCase() || "anime";
+}
+
+function buildFoundMissingTxt() {
+  const foundItems = results.filter(item => !!item.media);
+  const missingItems = results.filter(item => !item.media);
+  const foundText = foundItems.length
+    ? foundItems.map(item => `${animeList.indexOf(item.original) + 1}. ${item.original}`).join("\n")
+    : "Belum ada hasil";
+  const missingText = missingItems.length
+    ? missingItems.map(item => `${animeList.indexOf(item.original) + 1}. ${item.original}`).join("\n")
+    : "Semua entri telah ditemukan";
+  return {
+    found:`Ditemukan:\n${foundText}`,
+    missing:`Gagal ditemukan:\n${missingText}`
+  };
+}
+
+function buildKeywordTxt() {
+  const source = $("sourceSelect").value === "mal" ? "MyAnimeList" : "AniList";
+  const lines = keywordSearchResults.map((media, index) => {
+    const title = media.title?.english || media.title?.romaji || media.title?.native || "Tanpa judul";
+    return [
+      `${index + 1}. ${title}`,
+      `   Romaji: ${media.title?.romaji || "-"}`,
+      `   English: ${media.title?.english || "-"}`,
+      `   Native: ${media.title?.native || "-"}`,
+      `   Format: ${media.format || "-"}`,
+      `   Tahun: ${media.seasonYear || "-"}`,
+      `   Poster: ${media.coverImage?.extraLarge || media.coverImage?.large || "-"}`,
+      `   Banner: ${media.bannerImage || "-"}`,
+      `   URL: ${media.siteUrl || "-"}`
+    ].join("\n");
+  });
+  return `Keyword: ${keywordSearchText}\nSumber: ${source}\nJumlah: ${keywordSearchResults.length}\n\n${lines.join("\n\n")}`;
+}
+
+function renderSummary() {
+  const foundItems = results.filter(item => !!item.media);
+  const missingItems = results.filter(item => !item.media);
+  const foundList = foundItems.length
+    ? foundItems.map(item => `${animeList.indexOf(item.original) + 1}. ${item.original}`).join("\n")
+    : "Belum ada hasil";
+  const missingList = missingItems.length
+    ? missingItems.map(item => `${animeList.indexOf(item.original) + 1}. ${item.original}`).join("\n")
+    : "Semua entri telah ditemukan";
+
+  $("summary").innerHTML = `
+    <article class="summary-panel found">
+      <h2>Ditemukan (${foundItems.length})</h2>
+      <textarea class="summary-note" readonly aria-label="Daftar hasil ditemukan">Ditemukan:\n${escapeHtml(foundList)}</textarea>
+    </article>
+    <article class="summary-panel missing">
+      <h2>Gagal ditemukan (${missingItems.length})</h2>
+      <textarea class="summary-note" readonly aria-label="Daftar hasil gagal ditemukan">Gagal ditemukan:\n${escapeHtml(missingList)}</textarea>
+    </article>`;
+}
+
+function createListSearchJson() {
+  const found = results.filter(item => !!item.media).length;
+  const notFound = results.filter(item => !item.media && !item.requestError).length;
+  const requestFailed = results.filter(item => !!item.requestError).length;
+  return {
+    source:listSearchSource === "mal" ? "MyAnimeList" : "AniList",
+    total:animeList.length,
+    processed:results.length,
+    found,
+    notFound,
+    requestFailed,
+    complete:results.length === animeList.length,
+    anime:animeList.map((original, index) => {
+      const item = results[index]?.original === original ? results[index] : null;
+      return {
+        input:original,
+        searchQuery:item?.search || aliases[original] || original,
+        status:!item ? "not_searched" : item.requestError ? "request_failed" : item.media ? "found" : "not_found",
+        result:item?.media || null,
+        error:item?.requestError || null
+      };
+    })
+  };
+}
+
+function renderListSearchJson() {
+  const panel = $("listJsonPanel");
+  if (!results.length && !$("startBtn").disabled) {
+    panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+  const payload = createListSearchJson();
+  $("listJsonTitle").textContent = `JSON hasil pencarian daftar anime — ${payload.processed}/${payload.total} diproses`;
+  $("listJsonOutput").value = JSON.stringify(payload, null, 2);
+}
+
+function render() {
+  const query = $("filterInput").value.toLowerCase().trim();
+  const mode = $("viewFilter").value;
+  renderSummary();
+  renderListSearchJson();
+  const filtered = results.filter(item => {
+    const found = !!item.media;
+    const matchesMode = mode === "all" || (mode === "found" && found) || (mode === "missing" && !found);
+    const haystack = [item.original,item.search,item.media?.title?.romaji,item.media?.title?.english].join(" ").toLowerCase();
+    return matchesMode && haystack.includes(query);
+  });
+  const container = $("results");
+  if (!filtered.length) {
+    container.innerHTML = '<div class="empty">Tidak ada hasil yang cocok.</div>';
+    return;
+  }
+  container.innerHTML = filtered.map(item => {
+    const m = item.media;
+    if (!m) return `<article class="card"><div class="poster"><div class="noimg">Poster tidak ditemukan</div></div><div class="info"><div class="actual">Tidak ditemukan</div><div class="original">Nama list: ${escapeHtml(item.original)}</div><span class="tag">Tidak ditemukan</span></div></article>`;
+    const title = m.title.english || m.title.romaji || m.title.native || "Tanpa judul";
+    const cover = m.coverImage?.extraLarge || m.coverImage?.large || "";
+    const banner = m.bannerImage || "";
+    return `<article class="card">
+      <div class="poster">${cover ? `<img loading="lazy" src="${escapeHtml(cover)}" alt="Poster ${escapeHtml(title)}" onerror="this.parentElement.innerHTML='<div class=&quot;noimg&quot;>Gambar gagal dimuat</div>'">` : '<div class="noimg">Poster tidak tersedia</div>'}</div>
+      <div class="info">
+        <div class="actual">${escapeHtml(title)}</div>
+        <div class="original">Nama list: <strong>${escapeHtml(item.original)}</strong></div>
+        <span class="tag">${escapeHtml(m.format || "Anime")}${m.seasonYear ? " • "+m.seasonYear : ""}</span>
+        <div class="links"><a href="${escapeHtml(m.siteUrl)}" target="_blank" rel="noopener">AniList ↗</a>${banner ? `<a href="${escapeHtml(banner)}" target="_blank" rel="noopener">Buka banner ↗</a>` : ""}<a href="${escapeHtml(cover)}" target="_blank" rel="noopener">Buka poster ↗</a></div>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function createKeywordJson() {
+  return {
+    keyword: keywordSearchText,
+    source:$("sourceSelect").value === "mal" ? "MyAnimeList CDN" : "AniList",
+    count: keywordSearchResults.length,
+    anime: keywordSearchResults.map(media => ({
+      id: media.id,
+      title: {
+        romaji: media.title?.romaji || null,
+        english: media.title?.english || null,
+        native: media.title?.native || null
+      },
+      format: media.format,
+      status: media.status,
+      season: media.season,
+      seasonYear: media.seasonYear,
+      episodes: media.episodes,
+      duration: media.duration,
+      genres: media.genres || [],
+      isAdult: media.isAdult,
+      coverImage: media.coverImage?.extraLarge || media.coverImage?.large || null,
+      bannerImage: media.bannerImage || null,
+      siteUrl: media.siteUrl
+    }))
+  };
+}
+
+function renderKeywordResults() {
+  const container = $("keywordResults");
+  if (!keywordSearchResults.length) {
+    container.innerHTML = '<div class="empty">Tidak ada anime yang cocok dengan keyword.</div>';
+    return;
+  }
+  container.innerHTML = keywordSearchResults.map(m => {
+    const title = m.title.english || m.title.romaji || m.title.native || "Tanpa judul";
+    const cover = m.coverImage?.extraLarge || m.coverImage?.large || "";
+    const banner = m.bannerImage || "";
+    return `<article class="card">
+      ${banner ? `<div class="banner"><img loading="lazy" src="${escapeHtml(banner)}" alt="Banner ${escapeHtml(title)}" onerror="this.parentElement.style.display='none'"></div>` : ""}
+      <div class="poster">${cover ? `<img loading="lazy" src="${escapeHtml(cover)}" alt="Poster ${escapeHtml(title)}" onerror="this.parentElement.innerHTML='<div class=&quot;noimg&quot;>Gambar gagal dimuat</div>'">` : '<div class="noimg">Poster tidak tersedia</div>'}</div>
+      <div class="info">
+        <div class="actual">${escapeHtml(title)}</div>
+        <div class="original">${escapeHtml(m.title.romaji || "")}${m.title.native ? "<br>" + escapeHtml(m.title.native) : ""}</div>
+        <span class="tag">${escapeHtml(m.format || "Anime")}${m.seasonYear ? " • "+m.seasonYear : ""}</span>
+        <div class="links"><a href="${escapeHtml(m.siteUrl)}" target="_blank" rel="noopener">AniList ↗</a>${banner ? `<a href="${escapeHtml(banner)}" target="_blank" rel="noopener">Buka banner ↗</a>` : ""}${cover ? `<a href="${escapeHtml(cover)}" target="_blank" rel="noopener">Buka poster ↗</a>` : ""}</div>
+        <div class="summary-actions"><button type="button" class="remove-keyword-result" data-media-id="${escapeHtml(String(m.id))}">Hapus dari hasil</button></div>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function refreshKeywordJson() {
+  const payload = createKeywordJson();
+  $("jsonTitle").textContent = `Hasil pencarian JSON — ${payload.count} judul`;
+  $("jsonOutput").value = JSON.stringify(payload, null, 2);
+}
+
+function removeKeywordResult(mediaId) {
+  const previousCount = keywordSearchResults.length;
+  keywordSearchResults = keywordSearchResults.filter(media => String(media.id) !== mediaId);
+  if (keywordSearchResults.length === previousCount) return;
+  refreshKeywordJson();
+  renderKeywordResults();
+  $("status").textContent = `Satu hasil dihapus. Tersisa ${keywordSearchResults.length} judul keyword.`;
+}
+
+function clearKeywordResults() {
+  if (!keywordSearchResults.length) {
+    $("status").textContent = "Tidak ada hasil keyword untuk dihapus.";
+    return;
+  }
+  keywordSearchResults = [];
+  refreshKeywordJson();
+  renderKeywordResults();
+  $("status").textContent = "Semua hasil pencarian keyword telah dihapus.";
+}
+
+async function startKeywordSearch() {
+  const keyword = $("keywordInput").value.trim();
+  if (!keyword) {
+    $("status").textContent = "Masukkan keyword terlebih dahulu.";
+    $("keywordInput").focus();
+    return;
+  }
+  const button = $("keywordBtn");
+  button.disabled = true;
+  button.textContent = "Mencari...";
+  keywordSearchText = keyword;
+  keywordSearchResults = [];
+  $("jsonPanel").hidden = false;
+  $("jsonOutput").value = JSON.stringify({keyword,count:0,anime:[]}, null, 2);
+  $("status").textContent = `Mencari semua hasil untuk keyword "${keyword}"...`;
+  $("keywordResults").innerHTML = '<div class="empty">Sedang mencari semua judul dari sumber yang dipilih...</div>';
+
+  try {
+    const source = $("sourceSelect").value;
+    keywordSearchResults = source === "mal"
+      ? await searchMyAnimeListByKeyword(keyword)
+      : await searchAniListByKeyword(keyword);
+    const payload = createKeywordJson();
+    $("jsonTitle").textContent = `Hasil pencarian JSON — ${payload.count} judul`;
+    $("jsonOutput").value = JSON.stringify(payload, null, 2);
+    $("status").textContent = `Selesai: ${payload.count} judul ditemukan untuk keyword "${keyword}".`;
+    renderKeywordResults();
+  } catch (error) {
+    console.warn("Gagal pencarian keyword:", error);
+    $("status").textContent = `Pencarian keyword gagal: ${error.message}`;
+    $("keywordResults").innerHTML = '<div class="empty">Pencarian keyword gagal. Periksa koneksi atau coba lagi.</div>';
+  } finally {
+    button.disabled = false;
+    button.textContent = "Cari keyword";
+  }
+}
+
+function addKeywordResultsToList() {
+  if (!keywordSearchResults.length) {
+    $("status").textContent = "Belum ada hasil keyword untuk ditambahkan.";
+    return;
+  }
+  let added = 0;
+  for (const media of keywordSearchResults) {
+    const title = media.title?.english || media.title?.romaji || media.title?.native;
+    if (title && !animeList.some(item => item.toLowerCase() === title.toLowerCase())) {
+      animeList.push(title);
+      added++;
+    }
+  }
+  $("progress").max = animeList.length;
+  localStorage.setItem("animePosterFinderList", JSON.stringify(animeList));
+  renderListSearchJson();
+  $("status").textContent = `Menambahkan hasil keyword: ${added} judul baru ditambahkan ke daftar. Total ${animeList.length} entri.`;
+}
+
+function removeMissingFromList() {
+  const missingNames = results
+    .filter(item => !item.media)
+    .map(item => item.original);
+
+  if (!missingNames.length) {
+    $("status").textContent = "Tidak ada entri gagal ditemukan untuk dihapus.";
+    return;
+  }
+
+  const missingSet = new Set(missingNames);
+  for (let i = animeList.length - 1; i >= 0; i--) {
+    if (missingSet.has(animeList[i])) animeList.splice(i, 1);
+  }
+  localStorage.setItem("animePosterFinderList", JSON.stringify(animeList));
+  results.splice(0, results.length, ...results.filter(item => !!item.media));
+  $("progress").max = animeList.length;
+  $("progress").value = Math.min($("progress").value, animeList.length);
+  $("status").textContent = `${missingNames.length} entri gagal ditemukan dihapus. Total daftar kini ${animeList.length} entri.`;
+  render();
+}
+
+function parseAnimeTxt(content) {
+  const ignoredLine = /^(ditemukan|gagal ditemukan|keyword|source|sumber|jumlah|romaji|english|native|format|tahun|poster|banner|url)\s*:/i;
+  const titles = [];
+  const seen = new Set();
+
+  for (const rawLine of content.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    let line = rawLine.trim();
+    if (!line || ignoredLine.test(line)) continue;
+    const numberedTitle = line.match(/^\d+\s*[.)-]\s*(.+)$/);
+    if (numberedTitle) line = numberedTitle[1].trim();
+    if (!line || ignoredLine.test(line)) continue;
+
+    const key = line.toLocaleLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      titles.push(line);
+    }
+  }
+  return titles;
+}
+
+async function loadAnimeTxt() {
+  const file = $("txtFileInput").files?.[0];
+  if (!file) {
+    $("status").textContent = "Pilih file TXT terlebih dahulu.";
+    return;
+  }
+  if ($("startBtn").disabled) {
+    $("status").textContent = "Tunggu pencarian daftar selesai sebelum memuat TXT.";
+    return;
+  }
+
+  const button = $("loadTxtBtn");
+  button.disabled = true;
+  try {
+    const titles = parseAnimeTxt(await file.text());
+    if (!titles.length) {
+      $("status").textContent = "Tidak ada nama anime yang terbaca dari file TXT.";
+      return;
+    }
+
+    animeList.splice(0, animeList.length, ...titles);
+    results.length = 0;
+    $("progress").max = animeList.length;
+    $("progress").value = 0;
+    $("summary").innerHTML = "";
+    $("results").innerHTML = '<div class="empty">Daftar dari TXT siap dicari. Klik tombol “Mulai cari semua anime”.</div>';
+    renderListSearchJson();
+    $("startBtn").textContent = "Mulai cari semua anime";
+    try {
+      localStorage.setItem("animePosterFinderList", JSON.stringify(animeList));
+      $("status").textContent = `${titles.length} judul dimuat dari ${file.name} dan siap dicari.`;
+    } catch (storageError) {
+      console.warn("Daftar TXT tidak dapat disimpan ke browser:", storageError);
+      $("status").textContent = `${titles.length} judul dimuat dari ${file.name}, tetapi tidak tersimpan untuk sesi berikutnya.`;
+    }
+  } catch (error) {
+    console.error("Gagal membaca file TXT:", error);
+    $("status").textContent = `Gagal membaca file TXT: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function startSearch() {
+  const button = $("startBtn");
+  button.disabled = true;
+  button.textContent = "Sedang mencari...";
+  listSearchSource = $("sourceSelect").value;
+  results.length = 0;
+  $("progress").value = 0;
+  $("status").textContent = "Memulai pencarian...";
+  $("results").innerHTML = "";
+  $("summary").innerHTML = "";
+  renderListSearchJson();
+  let found = 0, failed = 0;
+  let stoppedByApi = false;
+  for (let i=0; i<animeList.length; i++) {
+    const original = animeList[i];
+    const search = aliases[original] || original;
+    let media = null;
+    let requestError = null;
+    try {
+      media = listSearchSource === "mal"
+        ? await searchMyAnimeList(search)
+        : await searchAniList(search);
+      if (media) found++;
+    } catch (error) {
+      console.warn("Gagal mencari:", original, error);
+      if (error.stopBatch) {
+        stoppedByApi = true;
+        $("status").textContent = error.message;
+        break;
+      }
+      failed++;
+      requestError = error.message;
+    }
+    results.push({original,search,media,requestError});
+    $("progress").value = i+1;
+    $("status").textContent = `Memproses ${i+1}/${animeList.length} • Ditemukan ${found} • Belum ditemukan ${i+1-found} • Gagal request ${failed}`;
+    render();
+  }
+  if (!stoppedByApi) {
+    $("status").textContent = `Selesai: ${found} ditemukan, ${animeList.length-found} tidak ditemukan / gagal diproses.`;
+  }
+  button.disabled = false;
+  button.textContent = "Cari ulang semua anime";
+}
+
+function switchTab(tabName) {
+  ["main","keyword","character"].forEach(name => {
+    const active = name === tabName;
+    $(`${name}Tab`).classList.toggle("active", active);
+    $(`${name}Tab`).setAttribute("aria-selected", String(active));
+    $(`${name}Panel`).classList.toggle("active", active);
+  });
+}
+
+$("mainTab").addEventListener("click", () => switchTab("main"));
+$("keywordTab").addEventListener("click", () => switchTab("keyword"));
+$("characterTab").addEventListener("click", () => switchTab("character"));
+$("startBtn").addEventListener("click", startSearch);
+$("loadTxtBtn").addEventListener("click", loadAnimeTxt);
+$("keywordBtn").addEventListener("click", startKeywordSearch);
+$("keywordInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") startKeywordSearch();
+});
+$("addKeywordBtn").addEventListener("click", addKeywordResultsToList);
+$("clearKeywordResultsBtn").addEventListener("click", clearKeywordResults);
+$("keywordResults").addEventListener("click", event => {
+  const button = event.target.closest(".remove-keyword-result");
+  if (button) removeKeywordResult(button.dataset.mediaId);
+});
+$("removeMissingBtn").addEventListener("click", removeMissingFromList);
+$("copyJsonBtn").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("jsonOutput").value);
+    $("status").textContent = "JSON hasil pencarian berhasil disalin.";
+  } catch (error) {
+    $("jsonOutput").select();
+    document.execCommand("copy");
+    $("status").textContent = "JSON hasil pencarian disalin.";
+  }
+});
+$("copyListJsonBtn").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("listJsonOutput").value);
+    $("status").textContent = "JSON daftar anime berhasil disalin.";
+  } catch (error) {
+    $("listJsonOutput").select();
+    document.execCommand("copy");
+    $("status").textContent = "JSON daftar anime disalin.";
+  }
+});
+$("downloadListJsonBtn").addEventListener("click", () => {
+  downloadTextFile($("listJsonOutput").value, "list_anime.json", "application/json;charset=utf-8");
+  $("status").textContent = "Hasil pencarian berhasil diunduh sebagai list_anime.json.";
+});
+$("randomCharactersBtn").addEventListener("click", findRandomCharacters);
+$("characterResults").addEventListener("error", event => {
+  const image = event.target;
+  if (!image.classList?.contains("character-image")) return;
+  const characterId = image.dataset.characterId;
+  const previousCount = characterSearchResults.length;
+  characterSearchResults = characterSearchResults.filter(item => String(item.character.id) !== characterId);
+  if (characterSearchResults.length === previousCount) return;
+
+  characterSearchStats.imageUnavailable++;
+  image.closest(".card")?.remove();
+  if (!$("characterResults").querySelector(".card")) {
+    $("characterResults").innerHTML = '<div class="empty">Tidak ada gambar karakter yang berhasil dimuat.</div>';
+  }
+  renderCharacterJson();
+}, true);
+$("downloadCharactersJsonBtn").addEventListener("click", () => {
+  if (!characterSearchResults.length) {
+    $("status").textContent = "Belum ada hasil karakter untuk diunduh.";
+    return;
+  }
+  downloadTextFile($("characterJsonOutput").value, "random_characters.json", "application/json;charset=utf-8");
+  $("status").textContent = "Hasil karakter berhasil diunduh sebagai random_characters.json.";
+});
+$("downloadJsonBtn").addEventListener("click", () => {
+  downloadTextFile($("jsonOutput").value, `${safeFileName(keywordSearchText)}-results.json`, "application/json;charset=utf-8");
+  $("status").textContent = "JSON berhasil diunduh.";
+});
+$("downloadKeywordTxtBtn").addEventListener("click", () => {
+  if (!keywordSearchResults.length) {
+    $("status").textContent = "Belum ada hasil keyword untuk disimpan.";
+    return;
+  }
+  downloadTextFile(buildKeywordTxt(), `${safeFileName(keywordSearchText)}-results.txt`, "text/plain;charset=utf-8");
+  $("status").textContent = "Hasil keyword berhasil diunduh sebagai TXT.";
+});
+$("downloadFoundTxtBtn").addEventListener("click", () => {
+  if (!results.length) {
+    $("status").textContent = "Belum ada hasil pencarian daftar.";
+    return;
+  }
+  const text = buildFoundMissingTxt();
+  downloadTextFile(text.found, "anime-ditemukan.txt", "text/plain;charset=utf-8");
+  $("status").textContent = "Daftar anime ditemukan berhasil diunduh sebagai TXT.";
+});
+$("downloadMissingTxtBtn").addEventListener("click", () => {
+  if (!results.length) {
+    $("status").textContent = "Belum ada hasil pencarian daftar.";
+    return;
+  }
+  const text = buildFoundMissingTxt();
+  downloadTextFile(text.missing, "anime-gagal-ditemukan.txt", "text/plain;charset=utf-8");
+  $("status").textContent = "Daftar anime gagal ditemukan berhasil diunduh sebagai TXT.";
+});
+$("filterInput").addEventListener("input", render);
+$("viewFilter").addEventListener("change", render);
+</script>
+</body>
+</html>
