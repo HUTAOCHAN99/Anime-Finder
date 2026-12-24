@@ -32,7 +32,7 @@ progress{width:100%;height:9px;accent-color:#8c7cff}
 #characterPanel .keyword-toolbar{grid-template-columns:minmax(220px,1fr) auto}
 .json-actions{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .summary-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.tabs{display:flex;gap:8px;margin:16px 0 0;border-bottom:1px solid #303545}
+.tabs{display:flex;gap:8px;margin:16px 0 0;border-bottom:1px solid #303545;flex-wrap:wrap}
 .tab-button{border-radius:9px 9px 0 0;border-bottom:none;background:#242938;color:#b9bfd0}
 .tab-button.active{background:#7665e8;border-color:#7665e8;color:#fff}
 .tab-panel{display:none}
@@ -64,6 +64,9 @@ footer{margin:25px 0 8px;color:#82899d;font-size:12px;line-height:1.6}
     <button class="tab-button active" id="mainTab" role="tab" aria-selected="true">Daftar anime</button>
     <button class="tab-button" id="keywordTab" role="tab" aria-selected="false">Cari berdasarkan keyword</button>
     <button class="tab-button" id="characterTab" role="tab" aria-selected="false">Karakter acak</button>
+    <button class="tab-button" id="gameMainTab" role="tab" aria-selected="false">Daftar game</button>
+    <button class="tab-button" id="gameKeywordTab" role="tab" aria-selected="false">Cari sumber</button>
+    <button class="tab-button" id="gameCharacterTab" role="tab" aria-selected="false">Karakter game</button>
   </div>
   <div class="status" id="status">Siap mencari 73 entri anime.</div>
   <progress id="progress" value="0" max="73"></progress>
@@ -139,8 +142,48 @@ footer{margin:25px 0 8px;color:#82899d;font-size:12px;line-height:1.6}
       <div class="empty">Muat list_anime.json untuk mengambil karakter acak.</div>
     </section>
   </section>
+  <section class="tab-panel" id="gameMainPanel" role="tabpanel">
+    <div class="toolbar">
+      <button id="loadGameCoversBtn">Cari semua sumber game</button>
+      <input id="gameFilterInput" type="search" placeholder="Filter nama wiki game...">
+      <select id="gameViewFilter">
+        <option value="all">Semua hasil</option>
+        <option value="found">Gambar/logo ditemukan</option>
+        <option value="missing">Gambar/logo tidak ditemukan</option>
+      </select>
+      <input id="gameTxtFileInput" type="file" accept=".txt,text/plain" aria-label="Pilih daftar URL sumber game TXT">
+      <button id="loadGameTxtBtn">Muat list_game.txt</button>
+      <button id="downloadGameTxtBtn">Unduh daftar sumber (.txt)</button>
+    </div>
+    <progress id="gameProgress" value="0" max="19"></progress>
+    <section class="grid" id="gameResults">
+      <div class="empty">Muat list_game.txt untuk memeriksa gambar dan halaman wiki sumber game.</div>
+    </section>
+  </section>
+  <section class="tab-panel" id="gameKeywordPanel" role="tabpanel">
+    <div class="keyword-toolbar">
+      <input id="gameKeywordInput" type="search" placeholder="Cari sumber wiki, contoh: genshin">
+      <button id="gameKeywordBtn">Cari sumber game</button>
+      <button id="scanGameSourcesBtn">Cari semua dari list_game.txt</button>
+    </div>
+    <p class="sub">Pencarian dan pemeriksaan hanya menggunakan URL di list_game.txt. Daftar dimuat otomatis saat aplikasi dibuka melalui server web, atau pilih file secara manual. Hasil menampilkan status wiki, tautan, dan gambar/logo jika tersedia.</p>
+    <progress id="gameSourceProgress" value="0" max="19"></progress>
+    <section class="grid" id="gameKeywordResults">
+      <div class="empty">Muat list_game.txt, lalu masukkan nama game atau domain untuk memeriksa sumbernya.</div>
+    </section>
+  </section>
+  <section class="tab-panel" id="gameCharacterPanel" role="tabpanel">
+    <div class="keyword-toolbar">
+      <select id="characterGameSelect" aria-label="Pilih URL wiki dari list_game.txt untuk karakter game"></select>
+      <button id="findGameCharactersBtn">Cari karakter game</button>
+    </div>
+    <p class="sub">Pilihan wiki berasal dari URL di list_game.txt. Karakter dicari dari kategori wiki yang dikenal; jika tidak tersedia, pencarian memakai nama wiki dari tautan tersebut di Wikidata.</p>
+    <section class="grid" id="gameCharacterResults">
+      <div class="empty">Muat list_game.txt untuk memilih wiki game dan mencari karakter.</div>
+    </section>
+  </section>
   <footer>
-    Sumber data: AniList atau MyAnimeList melalui Jikan API. Pencarian memerlukan koneksi internet. Gambar MyAnimeList diambil dari CDN MyAnimeList dan JSON menyertakan URL poster aslinya.
+    Sumber anime: AniList atau MyAnimeList melalui Jikan API. Wiki game diperiksa dari URL di list_game.txt; data karakter dapat berasal dari Fandom Wiki atau Wikidata. Pencarian memerlukan koneksi internet.
   </footer>
 </main>
 <script>
@@ -190,11 +233,51 @@ const aliases = {
   "Otome game no hametsu":"Otome Game no Hametsu Flag shika Nai Akuyaku Reijou ni Tensei shiteshimatta..."
 };
 
+const gameList = [
+  "Blue Archive","Azur Lane","Fate/Grand Order","Arknights","Uma Musume Pretty Derby",
+  "Genshin Impact","Honkai: Star Rail","BanG Dream! Girls Band Party!","NIKKE: Goddess of Victory",
+  "Project SEKAI: Colorful Stage!","Wuthering Waves","Arknights: Endfield","Honkai Impact 3rd","Zenless Zone Zero",
+  "Princess Connect! Re:Dive","Granblue Fantasy","Heaven Burns Red","Girls' Frontline 2: Exilium",
+  "Reverse: 1999","The Idolmaster"
+];
+const gameWikiSources = {
+  "Blue Archive":{host:"bluearchive",wikiTitle:"Blue Archive Wiki",characterCategory:"Students",aliases:["bluearchive","ba"]},
+  "Genshin Impact":{host:"genshin-impact",wikiTitle:"Genshin Impact Wiki",characterCategory:"Characters",aliases:["genshin","gi"]},
+  "Arknights: Endfield":{host:"endfield",wikiTitle:"Arknights: Endfield Wiki",characterCategory:"Operators",aliases:["endfield","arknights endfield"]},
+  "Honkai: Star Rail":{host:"honkai-star-rail",wikiTitle:"Honkai: Star Rail Wiki",characterCategory:"Playable Characters",aliases:["honkai-star-rail","star rail","hsr"]},
+  "Uma Musume Pretty Derby":{host:"umamusume",wikiTitle:"Umamusume Wiki",characterCategory:"Characters",aliases:["umamusume","uma musume","uma"]},
+  "Wuthering Waves":{host:"wutheringwaves",wikiTitle:"Wuthering Waves Wiki",characterCategory:"Resonators",aliases:["wuthering","wuwa"]}
+};
+const gameSourceSearchAliases = {
+  "honkaiimpact3.fandom.com":["Honkai Impact 3rd","HI3"],
+  "princess-connect.fandom.com":["Princess Connect! Re:Dive","Priconne"],
+  "girls-frontline.fandom.com":["Girls' Frontline 2: Exilium","GFL2"],
+  "nikke-goddess-of-victory-international.fandom.com":["NIKKE","Goddess of Victory"]
+};
+const gameSourceUrls = [];
+try {
+  const storedGameSources = JSON.parse(localStorage.getItem("gamePosterFinderSources") || "null");
+  if (Array.isArray(storedGameSources) && storedGameSources.every(item => typeof item === "string")) {
+    gameSourceUrls.push(...storedGameSources.map(item => parseGameSourceUrl(item).url));
+  }
+} catch (error) {
+  console.warn("Daftar sumber game tersimpan tidak dapat dibaca:", error);
+}
+try {
+  const storedGameList = JSON.parse(localStorage.getItem("gamePosterFinderList") || "null");
+  if (Array.isArray(storedGameList) && storedGameList.length && storedGameList.every(item => typeof item === "string")) {
+    gameList.splice(0, gameList.length, ...storedGameList);
+  }
+} catch (error) {
+  console.warn("Daftar game tersimpan tidak dapat dibaca:", error);
+}
 const results = [];
 let keywordSearchResults = [];
 let keywordSearchText = "";
 let listSearchSource = "anilist";
 let characterSearchResults = [];
+let gameCoverResults = [];
+let gameKeywordResults = [];
 let characterSearchStats = {total:0,noCharacterData:0,duplicateName:0,animeNotReturned:0,requestFailed:0,imageUnavailable:0};
 let aniListRequestQueue = Promise.resolve();
 let lastAniListRequestAt = 0;
@@ -202,6 +285,8 @@ const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 $("status").textContent = `Siap mencari ${animeList.length} entri anime.`;
 $("progress").max = animeList.length;
+$("gameProgress").max = gameSourceUrls.length || 1;
+$("gameSourceProgress").max = gameSourceUrls.length || 1;
 
 async function requestAniListNow(query, variables) {
   let lastError;
@@ -998,8 +1083,8 @@ function removeMissingFromList() {
   render();
 }
 
-function parseAnimeTxt(content) {
-  const ignoredLine = /^(ditemukan|gagal ditemukan|keyword|source|sumber|jumlah|romaji|english|native|format|tahun|poster|banner|url)\s*:/i;
+function parseTitleListTxt(content) {
+  const ignoredLine = /^(ditemukan|gagal ditemukan|keyword|source|sumber|jumlah|romaji|english|native|format|tahun|poster|banner|url|game|anime|karakter|characters|cover)\s*:/i;
   const titles = [];
   const seen = new Set();
 
@@ -1019,6 +1104,60 @@ function parseAnimeTxt(content) {
   return titles;
 }
 
+function parseGameSourceUrl(value) {
+  let url;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    throw new Error(`URL sumber game tidak valid: ${value}`);
+  }
+  if (!["http:", "https:"].includes(url.protocol)) {
+    throw new Error(`URL sumber game harus menggunakan HTTP atau HTTPS: ${value}`);
+  }
+  const wikiPath = url.pathname.match(/^(.*?)\/wiki\/(.+)$/i);
+  if (!wikiPath) throw new Error(`URL sumber game harus mengarah ke halaman /wiki/: ${value}`);
+  const pageTitle = decodeURIComponent(wikiPath[2].replace(/\/+$/, "")).replace(/_/g, " ");
+  return {
+    url:url.href,
+    host:url.hostname,
+    origin:url.origin,
+    apiPrefix:wikiPath[1],
+    pageTitle,
+    isFandom:/(^|\.)fandom\.com$/i.test(url.hostname)
+  };
+}
+
+function getGameSourceApiPaths(source) {
+  return source.isFandom
+    ? [...new Set([`${source.apiPrefix}/api.php`,"/api.php"])]
+    : ["/w/api.php","/api.php"];
+}
+
+function getGameSourceDisplayName(source) {
+  const knownGame = Object.entries(gameWikiSources)
+    .find(([,wiki]) => source.host === `${wiki.host}.fandom.com`);
+  if (knownGame) return knownGame[0];
+  const aliases = gameSourceSearchAliases[source.host];
+  if (aliases?.length) return aliases[0];
+  const pageName = source.pageTitle.replace(/\s+(?:wiki|wikia)$/i, "").trim();
+  if (pageName && !/^home$/i.test(pageName)) return pageName;
+  return source.host
+    .replace(/\.fandom\.com$/i, "")
+    .replace(/\.koumakan\.jp$/i, "")
+    .replace(/[-.]+/g, " ")
+    .replace(/\b[a-z]/g, letter => letter.toLocaleUpperCase());
+}
+
+function parseGameSourceTxt(content) {
+  const entries = parseTitleListTxt(content);
+  const urlEntries = entries.filter(entry => /^https?:\/\//i.test(entry));
+  if (urlEntries.length !== entries.length) {
+    if (urlEntries.length) throw new Error("list_game.txt tidak boleh mencampur URL sumber dengan nama game.");
+    return [];
+  }
+  return [...new Set(urlEntries.map(entry => parseGameSourceUrl(entry).url))];
+}
+
 async function loadAnimeTxt() {
   const file = $("txtFileInput").files?.[0];
   if (!file) {
@@ -1033,7 +1172,7 @@ async function loadAnimeTxt() {
   const button = $("loadTxtBtn");
   button.disabled = true;
   try {
-    const titles = parseAnimeTxt(await file.text());
+    const titles = parseTitleListTxt(await file.text());
     if (!titles.length) {
       $("status").textContent = "Tidak ada nama anime yang terbaca dari file TXT.";
       return;
@@ -1107,8 +1246,562 @@ async function startSearch() {
   button.textContent = "Cari ulang semua anime";
 }
 
+function renderGameCards(containerId, items, emptyText) {
+  const container = $(containerId);
+  if (container.dataset.imageFallbackReady !== "true") {
+    container.addEventListener("error", retryGameImage, true);
+    container.dataset.imageFallbackReady = "true";
+  }
+  if (!items.length) {
+    container.innerHTML = `<div class="empty">${escapeHtml(emptyText)}</div>`;
+    return;
+  }
+  container.innerHTML = items.map(item => {
+    const imageAlt = item.sourceFound !== undefined ? `Gambar wiki ${item.title}` : `Cover ${item.title}`;
+    const resultTag = item.sourceFound === true
+      ? (item.logo ? "Wiki ditemukan • logo tersedia" : item.image ? "Wiki ditemukan • gambar tersedia" : "Wiki ditemukan • tanpa gambar")
+      : item.sourceFound === false ? "Wiki tidak ditemukan"
+      : item.sourceFound === null ? "Gagal memeriksa sumber"
+      : item.image ? "Gambar tersedia" : "Tanpa gambar";
+    const noImageText = item.sourceFound === false ? "Halaman wiki tidak ditemukan"
+      : item.sourceFound === null ? "Sumber gagal diperiksa"
+      : item.sourceFound === true ? "Logo wiki tidak tersedia"
+      : "Cover tidak tersedia";
+    const cover = item.image
+      ? `<img class="game-result-image" loading="lazy" src="${escapeHtml(item.image)}" alt="${escapeHtml(imageAlt)}">`
+      : `<div class="noimg">${escapeHtml(noImageText)}</div>`;
+    return `<article class="card" data-source-url="${escapeHtml(item.url || "")}">
+      <div class="poster">${cover}</div>
+      <div class="info">
+        <div class="actual">${escapeHtml(item.title)}</div>
+        ${item.description ? `<div class="original">${escapeHtml(item.description)}</div>` : ""}
+        ${item.requestedTitle && item.requestedTitle !== item.title ? `<div class="original">${escapeHtml(item.requestedTitle)}</div>` : ""}
+        <span class="tag">${escapeHtml(resultTag)}</span>
+        ${item.url ? `<div class="links"><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.sourceLabel || "Sumber")} ↗</a>${item.image ? `<a href="${escapeHtml(item.image)}" target="_blank" rel="noopener">Buka gambar ↗</a>` : ""}</div>` : ""}
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function retryGameImage(event) {
+  const image = event.target;
+  if (image.tagName !== "IMG" || !image.classList.contains("game-result-image")) return;
+  const currentUrl = image.currentSrc || image.src;
+  const originalUrl = currentUrl.replace(/\/scale-to-width-down\/\d+(?=\/|\?|$)/i, "");
+  if (!image.dataset.originalImageRetried && originalUrl !== currentUrl) {
+    image.dataset.originalImageRetried = "true";
+    image.src = originalUrl;
+    const imageLink = image.closest(".card")?.querySelector(".links a:last-child");
+    if (imageLink) imageLink.href = originalUrl;
+    return;
+  }
+  const card = image.closest(".card");
+  const sourceUrl = card?.dataset.sourceUrl;
+  for (const result of [...gameCoverResults,...gameKeywordResults]) {
+    if (sourceUrl && result.url === sourceUrl) {
+      result.image = null;
+      result.logo = false;
+    }
+  }
+  const tag = card?.querySelector(".tag");
+  if (tag) tag.textContent = tag.textContent.replace(/(?:logo|gambar) tersedia/g, "gambar gagal dimuat");
+  image.parentElement.innerHTML = '<div class="noimg">Gambar gagal dimuat</div>';
+}
+
+async function loadGameCovers() {
+  const button = $("loadGameCoversBtn");
+  if (!gameSourceUrls.length) {
+    $("status").textContent = "Muat list_game.txt yang berisi URL wiki game terlebih dahulu.";
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "Mencari cover...";
+  gameCoverResults = [];
+  $("gameProgress").max = gameSourceUrls.length;
+  $("gameProgress").value = 0;
+  $("gameResults").innerHTML = '<div class="empty">Memeriksa halaman sumber dari list_game.txt...</div>';
+  try {
+    for (let index = 0; index < gameSourceUrls.length; index++) {
+      const sourceUrl = gameSourceUrls[index];
+      try {
+        gameCoverResults.push(await checkGameSourceUrl(sourceUrl));
+      } catch (error) {
+        console.warn("Gagal memeriksa URL sumber game:", sourceUrl, error);
+        gameCoverResults.push({
+          title:parseGameSourceUrl(sourceUrl).pageTitle,
+          description:sourceUrl,
+          sourceFound:null,
+          image:null,
+          url:sourceUrl,
+          error:error.message
+        });
+      }
+      $("gameProgress").value = index + 1;
+      $("status").textContent = `Memeriksa sumber game ${index + 1}/${gameSourceUrls.length}...`;
+      renderGameCoverResults();
+    }
+    const found = gameCoverResults.filter(item => item.sourceFound).length;
+    const images = gameCoverResults.filter(item => item.image).length;
+    $("status").textContent = `Selesai memeriksa ${gameSourceUrls.length} sumber dari list_game.txt: ${found} wiki ditemukan, ${images} URL gambar/logo disediakan.`;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Cari ulang sumber semua game";
+  }
+}
+
+function refreshCharacterGameOptions() {
+  const select = $("characterGameSelect");
+  const previousValue = select.value;
+  select.replaceChildren();
+  if (!gameSourceUrls.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "Muat list_game.txt terlebih dahulu";
+    option.disabled = true;
+    select.appendChild(option);
+    return;
+  }
+  gameSourceUrls.forEach(sourceUrl => {
+    const option = document.createElement("option");
+    option.value = sourceUrl;
+    option.textContent = sourceUrl;
+    option.title = sourceUrl;
+    select.appendChild(option);
+  });
+  if (gameSourceUrls.includes(previousValue)) select.value = previousValue;
+}
+
+async function loadGameTxt() {
+  const file = $("gameTxtFileInput").files?.[0];
+  if (!file) {
+    $("status").textContent = "Pilih file TXT game terlebih dahulu.";
+    return;
+  }
+  if ($("loadGameCoversBtn").disabled || $("scanGameSourcesBtn").disabled || $("gameKeywordBtn").disabled) {
+    $("status").textContent = "Tunggu pencarian game selesai sebelum memuat TXT.";
+    return;
+  }
+
+  const button = $("loadGameTxtBtn");
+  button.disabled = true;
+  try {
+    const content = await file.text();
+    const titles = parseTitleListTxt(content);
+    if (!titles.length) {
+      $("status").textContent = "Tidak ada URL sumber atau nama game yang terbaca dari file TXT.";
+      return;
+    }
+
+    const sourceUrls = parseGameSourceTxt(content);
+    if (sourceUrls.length) {
+      gameSourceUrls.splice(0, gameSourceUrls.length, ...sourceUrls);
+      gameCoverResults = [];
+      gameKeywordResults = [];
+      $("gameProgress").max = sourceUrls.length;
+      $("gameProgress").value = 0;
+      $("gameSourceProgress").max = sourceUrls.length;
+      $("gameSourceProgress").value = 0;
+      refreshCharacterGameOptions();
+      $("gameResults").innerHTML = '<div class="empty">Daftar URL sumber siap diperiksa. Klik tombol “Cari semua sumber game”.</div>';
+      $("gameKeywordResults").innerHTML = '<div class="empty">Daftar URL sumber siap dicari. Gunakan pencarian sumber atau periksa semua.</div>';
+      try {
+        localStorage.setItem("gamePosterFinderSources", JSON.stringify(gameSourceUrls));
+        $("status").textContent = `${sourceUrls.length} URL sumber dimuat dari ${file.name}. Daftar game anime tidak berubah.`;
+      } catch (storageError) {
+        console.warn("URL sumber game tidak dapat disimpan ke browser:", storageError);
+        $("status").textContent = `${sourceUrls.length} URL sumber dimuat dari ${file.name}, tetapi tidak tersimpan untuk sesi berikutnya.`;
+      }
+      return;
+    }
+
+    gameSourceUrls.length = 0;
+    gameList.splice(0, gameList.length, ...titles);
+    gameCoverResults = [];
+    $("gameProgress").max = gameList.length;
+    $("gameProgress").value = 0;
+    $("gameSourceProgress").max = 1;
+    $("gameSourceProgress").value = 0;
+    $("gameResults").innerHTML = '<div class="empty">TXT berisi nama game, bukan URL sumber wiki. Muat list_game.txt untuk memeriksa sumber.</div>';
+    $("gameKeywordResults").innerHTML = '<div class="empty">Muat list_game.txt yang berisi URL wiki untuk mencari sumber.</div>';
+    refreshCharacterGameOptions();
+    try {
+      localStorage.setItem("gamePosterFinderList", JSON.stringify(gameList));
+      localStorage.removeItem("gamePosterFinderSources");
+      $("status").textContent = `${titles.length} game dimuat dari ${file.name}. Daftar anime tidak berubah.`;
+    } catch (storageError) {
+      console.warn("Daftar game TXT tidak dapat disimpan ke browser:", storageError);
+      $("status").textContent = `${titles.length} game dimuat dari ${file.name}, tetapi tidak tersimpan untuk sesi berikutnya. Daftar anime tidak berubah.`;
+    }
+  } catch (error) {
+    console.error("Gagal membaca file TXT game:", error);
+    $("status").textContent = `Gagal membaca file TXT game: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function downloadGameTxt() {
+  const entries = gameSourceUrls.length ? gameSourceUrls : gameList;
+  downloadTextFile(entries.join("\n") + "\n", "list_game.txt", "text/plain;charset=utf-8");
+  $("status").textContent = `${entries.length} ${gameSourceUrls.length ? "URL sumber" : "game"} diunduh sebagai list_game.txt.`;
+}
+
+function renderGameCoverResults() {
+  const query = $("gameFilterInput").value.toLocaleLowerCase().trim();
+  const mode = $("gameViewFilter").value;
+  const items = gameCoverResults.filter(item => {
+    const found = !!item.image;
+    return (mode === "all" || (mode === "found" && found) || (mode === "missing" && !found)) &&
+      `${item.title} ${item.requestedTitle || ""}`.toLocaleLowerCase().includes(query);
+  });
+  renderGameCards("gameResults", items, "Tidak ada hasil yang cocok.");
+}
+
+async function getFandomCharacters(source) {
+  const characters = new Map();
+  const apiPaths = getGameSourceApiPaths(source);
+  let continuation = "";
+  do {
+    const params = new URLSearchParams({
+      action:"query",
+      generator:"categorymembers",
+      gcmtitle:`Category:${source.characterCategory}`,
+      gcmnamespace:"0",
+      gcmlimit:"500",
+      prop:"pageimages|info",
+      inprop:"url",
+      piprop:"thumbnail",
+      pithumbsize:"1000",
+      format:"json",
+      origin:"*"
+    });
+    if (continuation) params.set("gcmcontinue", continuation);
+    let response = null;
+    for (const apiPath of apiPaths) {
+      response = await fetch(`${source.origin}${apiPath}?${params}`);
+      if (response.ok) break;
+    }
+    if (!response?.ok) throw new Error(`Fandom HTTP ${response?.status || "request failed"}`);
+    const json = await response.json();
+    if (json.error) throw new Error(json.error.info || "Fandom menolak pencarian kategori karakter.");
+
+    Object.values(json.query?.pages || {}).forEach(page => {
+      const title = page.title || "";
+      const pageKey = title.toLocaleLowerCase();
+      const indexPages = new Set(["character","characters","student","students","resonator","resonators","operator","operators"]);
+      if (!page.pageid || indexPages.has(pageKey)) return;
+      characters.set(page.pageid, {
+        id:page.pageid,
+        title,
+        description:"",
+        image:page.thumbnail?.source || null,
+        url:page.fullurl || `${source.origin}/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`,
+        sourceLabel:source.isFandom ? "Fandom Wiki" : "Wiki"
+      });
+    });
+    continuation = json.continue?.gcmcontinue || "";
+  } while (continuation);
+  return [...characters.values()];
+}
+
+function normalizeSourceSearch(value) {
+  return String(value || "").toLocaleLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+function getGameSourceSearchText(sourceUrl) {
+  const source = parseGameSourceUrl(sourceUrl);
+  const knownNames = Object.entries(gameWikiSources)
+    .filter(([,wiki]) => source.host === `${wiki.host}.fandom.com`)
+    .flatMap(([gameTitle,wiki]) => [gameTitle,...wiki.aliases]);
+  const searchAliases = gameSourceSearchAliases[source.host] || [];
+  return normalizeSourceSearch(`${source.host} ${source.pageTitle} ${knownNames.join(" ")} ${searchAliases.join(" ")}`);
+}
+
+async function checkGameSourceUrl(sourceUrl) {
+  const source = parseGameSourceUrl(sourceUrl);
+  const apiPaths = getGameSourceApiPaths(source);
+  const params = new URLSearchParams({
+    action:"query",
+    titles:source.pageTitle,
+    redirects:"1",
+    prop:"pageimages|info",
+    inprop:"url",
+    piprop:"thumbnail",
+    pithumbsize:"1000",
+    meta:"siteinfo",
+    siprop:"general",
+    format:"json",
+    origin:"*"
+  });
+  let lastError = null;
+  let pageNotFound = false;
+
+  for (const apiPath of apiPaths) {
+    try {
+      const response = await fetch(`${source.origin}${apiPath}?${params}`);
+      if (!response.ok) {
+        lastError = new Error(`Wiki API HTTP ${response.status}`);
+        continue;
+      }
+      const json = await response.json();
+      if (json.error) throw new Error(json.error.info || "Wiki API menolak pemeriksaan sumber.");
+      const page = Object.values(json.query?.pages || {})[0];
+      if (!page || (page.missing !== undefined && !page.pageid)) {
+        pageNotFound = true;
+        continue;
+      }
+
+      const general = json.query?.general || {};
+      const wikiLogo = !source.isFandom ? general.logo || null : null;
+      return {
+        title:general.sitename || page.title || source.pageTitle,
+        description:`${source.isFandom ? "Fandom Wiki" : "Wiki"} • ${source.host}`,
+        image:wikiLogo || page.thumbnail?.source || null,
+        logo:!!wikiLogo,
+        url:page.fullurl || source.url,
+        sourceLabel:source.isFandom ? "Fandom Wiki" : "Wiki",
+        sourceFound:true
+      };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  if (pageNotFound) {
+    return {
+      title:source.pageTitle,
+      description:`Halaman tidak ditemukan di ${source.host}`,
+      image:null,
+      url:source.url,
+      sourceLabel:source.isFandom ? "Fandom Wiki" : "Wiki",
+      sourceFound:false
+    };
+  }
+  return {
+    title:source.pageTitle,
+    description:`Gagal menghubungi API ${source.host}${lastError ? `: ${lastError.message}` : ""}`,
+    image:null,
+    url:source.url,
+    sourceLabel:source.isFandom ? "Fandom Wiki" : "Wiki",
+    sourceFound:null
+  };
+}
+
+async function searchGameKeyword() {
+  const keyword = $("gameKeywordInput").value.trim();
+  if (!keyword) {
+    $("status").textContent = "Masukkan keyword game terlebih dahulu.";
+    $("gameKeywordInput").focus();
+    return;
+  }
+  if (!gameSourceUrls.length) {
+    $("status").textContent = "Muat list_game.txt yang berisi URL wiki game terlebih dahulu.";
+    return;
+  }
+  const button = $("gameKeywordBtn");
+  button.disabled = true;
+  $("scanGameSourcesBtn").disabled = true;
+  button.textContent = "Memeriksa...";
+  $("gameKeywordResults").innerHTML = '<div class="empty">Mencari wiki game dan memeriksa halaman sumber...</div>';
+  try {
+    const query = normalizeSourceSearch(keyword);
+    if (!query) {
+      $("status").textContent = "Masukkan nama game atau domain yang bisa dicari.";
+      return;
+    }
+    const targets = gameSourceUrls.filter(sourceUrl => getGameSourceSearchText(sourceUrl).includes(query));
+    gameKeywordResults = [];
+    $("gameSourceProgress").max = Math.max(targets.length, 1);
+    $("gameSourceProgress").value = 0;
+    if (!targets.length) {
+      renderGameCards("gameKeywordResults", [], `Tidak ada URL di list_game.txt yang cocok dengan "${keyword}".`);
+      $("status").textContent = `Tidak ada URL sumber di list_game.txt yang cocok dengan "${keyword}".`;
+      return;
+    }
+    for (const sourceUrl of targets) {
+      $("status").textContent = `Memeriksa sumber ${gameKeywordResults.length + 1}/${targets.length}: ${sourceUrl}...`;
+      gameKeywordResults.push(await checkGameSourceUrl(sourceUrl));
+      $("gameSourceProgress").value = gameKeywordResults.length;
+    }
+    renderGameCards("gameKeywordResults", gameKeywordResults, "Tidak ada sumber yang cocok.");
+    const found = gameKeywordResults.filter(item => item.sourceFound).length;
+    const failed = gameKeywordResults.filter(item => item.sourceFound === null).length;
+    $("status").textContent = `${found} sumber ditemukan dari ${gameKeywordResults.length} URL yang cocok dengan "${keyword}".${failed ? ` ${failed} sumber gagal diperiksa.` : ""}`;
+  } catch (error) {
+    console.error("Pencarian sumber game gagal:", error);
+    $("gameKeywordResults").innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+    $("status").textContent = `Pencarian sumber game gagal: ${error.message}`;
+  } finally {
+    button.disabled = false;
+    $("scanGameSourcesBtn").disabled = false;
+    button.textContent = "Cari sumber game";
+  }
+}
+
+async function scanGameSources() {
+  if (!gameSourceUrls.length) {
+    $("status").textContent = "Muat list_game.txt yang berisi URL wiki game terlebih dahulu.";
+    return;
+  }
+  const button = $("scanGameSourcesBtn");
+  button.disabled = true;
+  $("gameKeywordBtn").disabled = true;
+  button.textContent = "Memeriksa semua...";
+  gameKeywordResults = [];
+  $("gameSourceProgress").max = gameSourceUrls.length;
+  $("gameSourceProgress").value = 0;
+  $("gameKeywordResults").innerHTML = '<div class="empty">Memeriksa URL sumber dari list_game.txt...</div>';
+  try {
+    const batchSize = 4;
+    for (let offset = 0; offset < gameSourceUrls.length; offset += batchSize) {
+      const batch = gameSourceUrls.slice(offset, offset + batchSize);
+      $("status").textContent = `Memeriksa URL sumber ${offset + 1}-${Math.min(offset + batch.length, gameSourceUrls.length)} dari ${gameSourceUrls.length}...`;
+      const results = await Promise.all(batch.map(sourceUrl => checkGameSourceUrl(sourceUrl)));
+      gameKeywordResults.push(...results);
+      $("gameSourceProgress").value = gameKeywordResults.length;
+      renderGameCards("gameKeywordResults", gameKeywordResults, "Belum ada hasil pemeriksaan.");
+    }
+    const found = gameKeywordResults.filter(item => item.sourceFound).length;
+    const notFound = gameKeywordResults.filter(item => item.sourceFound === false).length;
+    const failed = gameKeywordResults.filter(item => item.sourceFound === null).length;
+    $("status").textContent = `Selesai memeriksa ${gameSourceUrls.length} URL dari list_game.txt: ${found} wiki ditemukan, ${notFound} tidak ditemukan, ${failed} gagal diperiksa.`;
+  } catch (error) {
+    console.error("Pemeriksaan semua sumber game gagal:", error);
+    $("status").textContent = `Pemeriksaan sumber game gagal: ${error.message}`;
+  } finally {
+    button.disabled = false;
+    $("gameKeywordBtn").disabled = false;
+    button.textContent = "Cari semua dari list_game.txt";
+  }
+}
+
+async function loadDefaultGameSources() {
+  if (!["http:","https:"].includes(location.protocol)) return;
+  try {
+    const response = await fetch("./list_game.txt", {cache:"no-store"});
+    if (!response.ok) throw new Error(`list_game.txt gagal dimuat (HTTP ${response.status}).`);
+    const sourceUrls = parseGameSourceTxt(await response.text());
+    if (!sourceUrls.length) throw new Error("list_game.txt tidak berisi URL sumber wiki game.");
+    gameSourceUrls.splice(0, gameSourceUrls.length, ...sourceUrls);
+    $("gameProgress").max = sourceUrls.length;
+    $("gameSourceProgress").max = sourceUrls.length;
+    refreshCharacterGameOptions();
+    try {
+      localStorage.setItem("gamePosterFinderSources", JSON.stringify(gameSourceUrls));
+    } catch (storageError) {
+      console.warn("URL sumber game tidak dapat disimpan ke browser:", storageError);
+    }
+    $("gameResults").innerHTML = '<div class="empty">Daftar URL sumber siap diperiksa. Klik tombol “Cari semua sumber game”.</div>';
+    $("gameKeywordResults").innerHTML = '<div class="empty">Daftar URL sumber siap dicari. Gunakan pencarian sumber atau periksa semua.</div>';
+    $("status").textContent = `${sourceUrls.length} URL sumber game dimuat otomatis dari list_game.txt.`;
+  } catch (error) {
+    console.warn("Daftar sumber game otomatis tidak dapat dimuat:", error);
+    if (!gameSourceUrls.length) {
+      $("gameResults").innerHTML = '<div class="empty">Muat list_game.txt yang berisi URL wiki game.</div>';
+      $("gameKeywordResults").innerHTML = '<div class="empty">Muat list_game.txt yang berisi URL wiki untuk mencari sumber.</div>';
+    }
+  }
+}
+
+async function findGameCharacters() {
+  const sourceUrl = $("characterGameSelect").value;
+  const button = $("findGameCharactersBtn");
+  if (!sourceUrl) {
+    $("status").textContent = "Muat list_game.txt dan pilih wiki game dari daftar link.";
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "Mencari karakter...";
+  $("gameCharacterResults").innerHTML = '<div class="empty">Memuat daftar karakter dari wiki game...</div>';
+  try {
+    const wikiSource = parseGameSourceUrl(sourceUrl);
+    const mappedFandom = Object.entries(gameWikiSources)
+      .find(([,knownSource]) => wikiSource.host === `${knownSource.host}.fandom.com`);
+    if (mappedFandom) {
+      const [gameTitle,knownSource] = mappedFandom;
+      const characters = await getFandomCharacters({
+        ...wikiSource,
+        characterCategory:knownSource.characterCategory
+      });
+      renderGameCards("gameCharacterResults", characters, `Kategori ${knownSource.characterCategory} kosong atau belum tersedia di Fandom Wiki.`);
+      $("status").textContent = `${characters.length} karakter dimuat dari kategori ${knownSource.characterCategory} di Fandom Wiki ${gameTitle}.`;
+      return;
+    }
+
+    const sourceInfo = await checkGameSourceUrl(sourceUrl);
+    if (sourceInfo.sourceFound !== true) {
+      throw new Error(`Wiki dari list_game.txt tidak dapat diverifikasi: ${sourceInfo.description}`);
+    }
+    const gameTitle = gameSourceSearchAliases[wikiSource.host]?.[0] ||
+      sourceInfo.title.replace(/\s+(?:wiki|wikia)$/i, "").trim() ||
+      getGameSourceDisplayName(wikiSource);
+    $("gameCharacterResults").innerHTML = '<div class="empty">Kategori karakter belum dipetakan; mencari karakter di Wikidata dengan nama yang berasal dari wiki terpilih...</div>';
+    const searchParams = new URLSearchParams({
+      action:"wbsearchentities",
+      search:gameTitle,
+      language:"en",
+      uselang:"en",
+      type:"item",
+      limit:"10",
+      format:"json",
+      origin:"*"
+    });
+    const searchResponse = await fetch(`https://www.wikidata.org/w/api.php?${searchParams}`);
+    if (!searchResponse.ok) throw new Error(`Wikidata HTTP ${searchResponse.status}`);
+    const searchJson = await searchResponse.json();
+    const candidates = searchJson.search || [];
+    if (!candidates.length) throw new Error(`Game "${gameTitle}" tidak ditemukan di Wikidata.`);
+
+    const bestMatch = candidates.find(item => item.label?.toLocaleLowerCase() === gameTitle.toLocaleLowerCase()) || candidates[0];
+    const entityId = bestMatch.id;
+    const pageSize = 200;
+    const characterBindings = [];
+    for (let offset = 0; ; offset += pageSize) {
+      if (offset) await sleep(1000);
+      const sparql = `SELECT DISTINCT ?character ?characterLabel ?characterDescription ?image WHERE {
+        { wd:${entityId} wdt:P674 ?character. }
+        UNION { ?character wdt:P1441 wd:${entityId}. }
+        UNION { ?character wdt:P1080 wd:${entityId}. }
+        ?character wdt:P31/wdt:P279* wd:Q95074.
+        OPTIONAL { ?character wdt:P18 ?image. }
+        SERVICE wikibase:label { bd:serviceParam wikibase:language "en,ja". }
+      } LIMIT ${pageSize} OFFSET ${offset}`;
+      const queryParams = new URLSearchParams({query:sparql,format:"json"});
+      const dataResponse = await fetch(`https://query.wikidata.org/sparql?${queryParams}`, {
+        headers:{Accept:"application/sparql-results+json"}
+      });
+      if (!dataResponse.ok) throw new Error(`Wikidata SPARQL HTTP ${dataResponse.status}`);
+      const dataJson = await dataResponse.json();
+      const bindings = dataJson.results?.bindings || [];
+      characterBindings.push(...bindings);
+      if (bindings.length < pageSize) break;
+    }
+    const uniqueCharacters = new Map();
+    characterBindings.forEach(binding => {
+      const id = binding.character?.value?.split("/").pop();
+      if (id && !uniqueCharacters.has(id)) uniqueCharacters.set(id, {
+        id,
+        title:binding.characterLabel?.value || id || "Karakter tanpa nama",
+        description:binding.characterDescription?.value || "",
+        image:binding.image?.value || null,
+        url:id ? `https://www.wikidata.org/wiki/${encodeURIComponent(id)}` : null
+      });
+    });
+    const characters = [...uniqueCharacters.values()];
+    renderGameCards("gameCharacterResults", characters, `Wikidata tidak mencatat karakter untuk ${gameTitle}.`);
+    $("status").textContent = `${characters.length} karakter tercatat untuk "${bestMatch.label}" di Wikidata.`;
+  } catch (error) {
+    console.error("Pencarian karakter game gagal:", error);
+    $("gameCharacterResults").innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+    $("status").textContent = `Pencarian karakter game gagal: ${error.message}`;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Cari karakter game";
+  }
+}
+
 function switchTab(tabName) {
-  ["main","keyword","character"].forEach(name => {
+  ["main","keyword","character","gameMain","gameKeyword","gameCharacter"].forEach(name => {
     const active = name === tabName;
     $(`${name}Tab`).classList.toggle("active", active);
     $(`${name}Tab`).setAttribute("aria-selected", String(active));
@@ -1119,6 +1812,9 @@ function switchTab(tabName) {
 $("mainTab").addEventListener("click", () => switchTab("main"));
 $("keywordTab").addEventListener("click", () => switchTab("keyword"));
 $("characterTab").addEventListener("click", () => switchTab("character"));
+$("gameMainTab").addEventListener("click", () => switchTab("gameMain"));
+$("gameKeywordTab").addEventListener("click", () => switchTab("gameKeyword"));
+$("gameCharacterTab").addEventListener("click", () => switchTab("gameCharacter"));
 $("startBtn").addEventListener("click", startSearch);
 $("loadTxtBtn").addEventListener("click", loadAnimeTxt);
 $("keywordBtn").addEventListener("click", startKeywordSearch);
@@ -1212,6 +1908,19 @@ $("downloadMissingTxtBtn").addEventListener("click", () => {
 });
 $("filterInput").addEventListener("input", render);
 $("viewFilter").addEventListener("change", render);
+$("loadGameCoversBtn").addEventListener("click", loadGameCovers);
+$("gameFilterInput").addEventListener("input", renderGameCoverResults);
+$("gameViewFilter").addEventListener("change", renderGameCoverResults);
+$("gameKeywordBtn").addEventListener("click", searchGameKeyword);
+$("scanGameSourcesBtn").addEventListener("click", scanGameSources);
+$("gameKeywordInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") searchGameKeyword();
+});
+$("findGameCharactersBtn").addEventListener("click", findGameCharacters);
+refreshCharacterGameOptions();
+$("loadGameTxtBtn").addEventListener("click", loadGameTxt);
+$("downloadGameTxtBtn").addEventListener("click", downloadGameTxt);
+loadDefaultGameSources();
 </script>
 </body>
 </html>
