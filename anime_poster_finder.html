@@ -28,7 +28,7 @@ progress{width:100%;height:9px;accent-color:#8c7cff}
 .keyword-toolbar{display:grid;grid-template-columns:minmax(220px,1fr) 160px auto auto;gap:10px;margin-top:16px;background:#1b1e29;padding:14px;border:1px solid #303545;border-radius:14px}
 .json-panel{margin-top:16px;background:#1b1e29;border:1px solid #303545;border-radius:13px;padding:14px 18px}
 .json-panel h2{margin:0 0 10px;font-size:17px}
-#jsonOutput,#listJsonOutput,#characterJsonOutput{width:100%;height:420px;resize:vertical;border:1px solid #303545;border-radius:9px;padding:12px;background:#11131a;color:#dfe2ef;font:12px/1.5 Consolas,"Courier New",monospace}
+#jsonOutput,#listJsonOutput,#characterJsonOutput,#allGameCharacterJsonOutput{width:100%;height:420px;resize:vertical;border:1px solid #303545;border-radius:9px;padding:12px;background:#11131a;color:#dfe2ef;font:12px/1.5 Consolas,"Courier New",monospace}
 #characterPanel .keyword-toolbar{grid-template-columns:minmax(220px,1fr) auto}
 .json-actions{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .summary-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
@@ -41,6 +41,15 @@ progress{width:100%;height:9px;accent-color:#8c7cff}
 .card{overflow:hidden;background:#1b1e29;border:1px solid #303545;border-radius:13px}
 .poster{height:285px;background:#252a38;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .poster img{width:100%;height:100%;object-fit:cover}
+.poster img.full-character-image{object-fit:contain}
+.poster img.blue-archive-character-image{object-fit:contain}
+.poster img.azur-lane-character-image{object-fit:contain}
+.poster img.bandori-character-image{object-fit:contain}
+.poster img.genshin-character-image{object-fit:contain}
+.poster img.honkai-impact-3-character-image{object-fit:contain}
+.poster img.project-sekai-character-image{object-fit:contain}
+.poster img.umamusume-character-image{object-fit:contain}
+.poster img.wuthering-character-image{object-position:center top;transform:scale(1.12);transform-origin:center top}
 .banner{height:120px;background:#252a38;overflow:hidden;border-bottom:1px solid #303545}
 .banner img{width:100%;height:100%;object-fit:cover}
 .noimg{color:#858da3;font-size:13px;padding:20px;text-align:center}
@@ -67,6 +76,7 @@ footer{margin:25px 0 8px;color:#82899d;font-size:12px;line-height:1.6}
     <button class="tab-button" id="gameMainTab" role="tab" aria-selected="false">Daftar game</button>
     <button class="tab-button" id="gameKeywordTab" role="tab" aria-selected="false">Cari sumber</button>
     <button class="tab-button" id="gameCharacterTab" role="tab" aria-selected="false">Karakter game</button>
+    <button class="tab-button" id="allGameCharactersTab" role="tab" aria-selected="false">Semua karakter game</button>
   </div>
   <div class="status" id="status">Siap mencari 73 entri anime.</div>
   <progress id="progress" value="0" max="73"></progress>
@@ -182,6 +192,25 @@ footer{margin:25px 0 8px;color:#82899d;font-size:12px;line-height:1.6}
       <div class="empty">Muat list_game.txt untuk memilih wiki game dan mencari karakter.</div>
     </section>
   </section>
+  <section class="tab-panel" id="allGameCharactersPanel" role="tabpanel">
+    <div class="toolbar">
+      <button id="loadAllGameCharactersBtn">Ambil karakter dari semua game</button>
+      <input id="allGameCharactersFilter" type="search" placeholder="Filter nama karakter atau game...">
+    </div>
+    <p class="sub">Karakter dimuat berurutan dari setiap URL di list_game.txt. Kartu tanpa cover disembunyikan dan tidak dimasukkan ke JSON. Jika satu sumber gagal, proses game lainnya tetap berjalan dan error ditampilkan di hasil. JSON berisi seluruh hasil, tidak terpengaruh filter.</p>
+    <progress id="allGameCharactersProgress" value="0" max="1"></progress>
+    <section class="grid" id="allGameCharacterResults">
+      <div class="empty">Klik tombol untuk mengambil karakter dari semua URL di list_game.txt.</div>
+    </section>
+    <section class="json-panel" id="allGameCharacterJsonPanel" hidden>
+      <h2 id="allGameCharacterJsonTitle">JSON semua karakter game</h2>
+      <div class="json-actions">
+        <button id="copyAllGameCharacterJsonBtn" disabled>Salin JSON</button>
+        <button id="downloadAllGameCharacterJsonBtn" disabled>Simpan listchar.json</button>
+      </div>
+      <textarea id="allGameCharacterJsonOutput" readonly spellcheck="false"></textarea>
+    </section>
+  </section>
   <footer>
     Sumber anime: AniList atau MyAnimeList melalui Jikan API. Wiki game diperiksa dari URL di list_game.txt; data karakter dapat berasal dari Fandom Wiki atau Wikidata. Pencarian memerlukan koneksi internet.
   </footer>
@@ -241,12 +270,27 @@ const gameList = [
   "Reverse: 1999","The Idolmaster"
 ];
 const gameWikiSources = {
-  "Blue Archive":{host:"bluearchive",wikiTitle:"Blue Archive Wiki",characterCategory:"Students",aliases:["bluearchive","ba"]},
-  "Genshin Impact":{host:"genshin-impact",wikiTitle:"Genshin Impact Wiki",characterCategory:"Characters",aliases:["genshin","gi"]},
-  "Arknights: Endfield":{host:"endfield",wikiTitle:"Arknights: Endfield Wiki",characterCategory:"Operators",aliases:["endfield","arknights endfield"]},
-  "Honkai: Star Rail":{host:"honkai-star-rail",wikiTitle:"Honkai: Star Rail Wiki",characterCategory:"Playable Characters",aliases:["honkai-star-rail","star rail","hsr"]},
-  "Uma Musume Pretty Derby":{host:"umamusume",wikiTitle:"Umamusume Wiki",characterCategory:"Characters",aliases:["umamusume","uma musume","uma"]},
-  "Wuthering Waves":{host:"wutheringwaves",wikiTitle:"Wuthering Waves Wiki",characterCategory:"Resonators",aliases:["wuthering","wuwa"]}
+  "Blue Archive":{host:"bluearchive",wikiTitle:"Blue Archive Wiki",characterCategory:"Students",characterPortraits:true,characterExcludedTitlePatterns:[/swimsuit/i,/bunny[\s-]*girl/i,/^Get Set, Go! Kivotos Halo Games$/i],characterImageFiles:{"Misaka Mikoto":"Misaka Mikoto Portrait.png","Saten Ruiko":"Saten Ruiko Portrait.png","Shokuhou Misaki":"Shokuhou Misaki Portrait.png","Hatsune Miku":"Miku Portrait.png","Shiroko Terror":"Shiroko Terror Playable Portrait.png"},aliases:["bluearchive","ba"]},
+  "Azur Lane":{host:"blhx",wikiTitle:"Azur Lane Wiki",characterCategories:["Destroyer","Light Cruiser","Heavy Cruiser","Aircraft Carrier","Submarine","Battlecruiser","Battleship","Large Cruiser","Monitor","Repair Ship","Munition Ship","Submarine Carrier"],characterExcludedTitles:["Sirius","Roon µ","Roon μ","Anchorage","Tallinn","Graf Zeppelin","Green Heart","South Dakota","Massachusetts"],characterImageClass:"azur-lane-character-image",aliases:["azur lane","blhx"]},
+  "Fate/Grand Order":{host:"fategrandorder",wikiTitle:"Fate/Grand Order Wikia",characterCategories:["0-Star Servants","1-Star Servants","2-Star Servants","3-Star Servants","4-Star Servants","5-Star Servants"],characterExcludedCategories:["Summer Mode Servant","Summer Servants"],characterExcludedTitles:["Mata Hari","Salome","Boudica","Anne Bonny & Mary Read (Archer)","Martha (Ruler)","Minamoto no Raikō (Lancer)","Brynhildr (Berserker)","Caenis (Rider)","Wu Zetian (Caster)","Suzuka Gozen (Vacay)","Cnoc na Riabh Yaraan-doo","Dobrynya Nikitich (Lancer)","Huyan Zhuo (Berserker)","Orion","Francis Drake","Nero Claudius (Caster)","Scheherazade","BB (Summer)","Sesshōin Kiara (Moon Cancer)","Okita Sōji (Saber Alter)","Scáthach-Skaði (Ruler)","Artoria Caster (Berserker)","Passionlip (Saber)","Kingprotea Alter","Himiko & Iyo"],aliases:["fgo","fate grand order"]},
+  "Arknights":{host:"arknights",wikiTitle:"Arknights Wiki",characterCategory:"Operator",aliases:["arknights","ak"]},
+  "Genshin Impact":{host:"genshin-impact",wikiTitle:"Genshin Impact Wiki",characterCategory:"Playable Characters",characterImageClass:"genshin-character-image",characterExcludedTitlePatterns:[/^Traveler(?:\s*\([^)]*\))?$/i,/manekin/i],characterImageFiles:{"Aether":"Traveler Male Card.png","Lumine":"Traveler Female Card.png"},aliases:["genshin","gi"]},
+  "Arknights: Endfield":{host:"endfield",additionalHosts:["endfield.wiki.gg"],wikiTitle:"Endfield Talos Wiki",characterListPage:"Operator/List",characterVariants:{"Endministrator":[{title:"Endministrator (Male)",imageFile:"Endministrator (Male) Splash Art.png"},{title:"Endministrator (Female)",imageFile:"Endministrator (Female) Splash Art.png"}]},aliases:["endfield","arknights endfield"]},
+  "Honkai: Star Rail":{host:"honkai-star-rail",wikiTitle:"Honkai: Star Rail Wiki",characterCategory:"Playable Characters",characterVariants:{"Trailblazer":[{title:"Trailblazer (M)",imageFile:"Character Trailblazer (M) Destruction Splash Art.png"},{title:"Trailblazer (F)",imageFile:"Character Trailblazer (F) Destruction Splash Art.png"}]},aliases:["honkai-star-rail","star rail","hsr"]},
+  "Uma Musume Pretty Derby":{host:"umamusume",wikiTitle:"Umamusume Wiki",characterCategory:"Characters",characterImageClass:"umamusume-character-image",aliases:["umamusume","uma musume","uma"]},
+  "BanG Dream! Girls Band Party!":{host:"bandori",wikiTitle:"BanG Dream! Wiki",characterCategory:"Characters",characterImageClass:"bandori-character-image",characterRequireImage:true,aliases:["bandori","bang dream"]},
+  "NIKKE: Goddess of Victory":{host:"nikke-goddess-of-victory-international",wikiTitle:"NIKKE Wiki",characterCategory:"Playable characters",aliases:["nikke","goddess of victory"]},
+  "Project SEKAI: Colorful Stage!":{host:"projectsekai",wikiTitle:"Project SEKAI Wiki",characterCategory:"Characters",characterImageClass:"project-sekai-character-image",aliases:["project sekai","pjsk"]},
+  "Wuthering Waves":{host:"wutheringwaves",wikiTitle:"Wuthering Waves Wiki",characterCategory:"Resonators",aliases:["wuthering","wuwa"]},
+  "Honkai Impact 3rd":{host:"honkaiimpact3",wikiTitle:"Honkai Impact 3 Wiki",characterCategories:["Game Characters","Current Era Characters","Nonbinary Characters","Characters","Schicksal Characters","Anti-Entropy Characters","Female Characters","Male Characters","Manga Characters","Previous Era Characters","Visual Novel Characters"],characterIncludeSubpages:true,characterRequireImage:true,characterImageClass:"honkai-impact-3-character-image",characterImageFiles:{"Murata Himeko/Story":"Murata Himeko (Profile).jpg"},aliases:["honkai impact 3","hi3"]},
+  "Zenless Zone Zero":{host:"zenless-zone-zero",wikiTitle:"Zenless Zone Zero Wiki",characterCategory:"Agents",characterImageClass:"full-character-image",aliases:["zenless","zzz"]},
+  "Princess Connect! Re:Dive":{host:"princess-connect",wikiTitle:"Princess Connect! Re:Dive Wiki",characterCategory:"Characters",characterImageClass:"full-character-image",characterRequireImage:true,characterExcludedTitlePatterns:[/^Voice Actors?$/i],characterExcludedImagePatterns:[/Character_Placeholder_Icon\.png/i],aliases:["princess connect","priconne"]},
+  "Granblue Fantasy":{host:"granblue",wikiTitle:"Granblue Fantasy Wiki",characterCategory:"Characters",aliases:["granblue","gbf"]},
+  "Heaven Burns Red":{host:"heavenburnsred",wikiTitle:"Heaven Burns Red Wiki",characterCategory:"Characters",aliases:["heaven burns red","hbr"]},
+  "Girls' Frontline 2: Exilium":{host:"girls-frontline",wikiTitle:"GFL Universe Wiki",characterPage:"Tactical Doll List",characterImageClass:"full-character-image",aliases:["girls frontline","gfl"]},
+  "Reverse: 1999":{host:"reverse1999",wikiTitle:"Reverse: 1999 Wiki",characterCategory:"Crew Members",characterImageClass:"full-character-image",aliases:["reverse 1999","r1999"]},
+  "The Idolmaster":{host:"idolmaster",wikiTitle:"IDOLM@STER Wiki",characterCategory:"Idols",characterImageClass:"full-character-image",characterRequireImage:true,aliases:["idolmaster","imas"]},
+  "Punishing: Gray Raven":{host:"punishing-gray-raven",wikiTitle:"Punishing Gray Raven",characterCategory:"Constructs",aliases:["punishing gray raven","pgr"]}
 };
 const gameSourceSearchAliases = {
   "honkaiimpact3.fandom.com":["Honkai Impact 3rd","HI3"],
@@ -278,6 +322,9 @@ let listSearchSource = "anilist";
 let characterSearchResults = [];
 let gameCoverResults = [];
 let gameKeywordResults = [];
+let allGameCharacterResults = [];
+let allGameCharacterErrors = [];
+let allGameCharactersLoaded = false;
 let characterSearchStats = {total:0,noCharacterData:0,duplicateName:0,animeNotReturned:0,requestFailed:0,imageUnavailable:0};
 let aniListRequestQueue = Promise.resolve();
 let lastAniListRequestAt = 0;
@@ -562,7 +609,7 @@ function renderCharacterResults() {
     const character = item.character;
     const image = character.image;
     return `<article class="card">
-      <div class="poster"><img class="character-image" data-character-id="${escapeHtml(String(character.id))}" loading="lazy" src="${escapeHtml(image)}" alt="${escapeHtml(character.name)}"></div>
+      <div class="poster"><img class="character-image" data-character-id="${escapeHtml(String(character.id))}" loading="lazy" referrerpolicy="no-referrer" src="${escapeHtml(image)}" alt="${escapeHtml(character.name)}"></div>
       <div class="info">
         <div class="original">Anime: <strong>${escapeHtml(animeTitle)}</strong></div>
         <div class="actual">${escapeHtml(character.name)}</div>
@@ -1128,14 +1175,12 @@ function parseGameSourceUrl(value) {
 }
 
 function getGameSourceApiPaths(source) {
-  return source.isFandom
-    ? [...new Set([`${source.apiPrefix}/api.php`,"/api.php"])]
-    : ["/w/api.php","/api.php"];
+  if (source.isFandom) return [...new Set(["/api.php",`${source.apiPrefix}/api.php`])];
+  return /\.wiki\.gg$/i.test(source.host) ? ["/api.php"] : ["/w/api.php","/api.php"];
 }
 
 function getGameSourceDisplayName(source) {
-  const knownGame = Object.entries(gameWikiSources)
-    .find(([,wiki]) => source.host === `${wiki.host}.fandom.com`);
+  const knownGame = getGameWikiEntry(source.host);
   if (knownGame) return knownGame[0];
   const aliases = gameSourceSearchAliases[source.host];
   if (aliases?.length) return aliases[0];
@@ -1146,6 +1191,11 @@ function getGameSourceDisplayName(source) {
     .replace(/\.koumakan\.jp$/i, "")
     .replace(/[-.]+/g, " ")
     .replace(/\b[a-z]/g, letter => letter.toLocaleUpperCase());
+}
+
+function getGameWikiEntry(host) {
+  return Object.entries(gameWikiSources)
+    .find(([,wiki]) => host === `${wiki.host}.fandom.com` || wiki.additionalHosts?.includes(host)) || null;
 }
 
 function parseGameSourceTxt(content) {
@@ -1267,13 +1317,15 @@ function renderGameCards(containerId, items, emptyText) {
       : item.sourceFound === null ? "Sumber gagal diperiksa"
       : item.sourceFound === true ? "Logo wiki tidak tersedia"
       : "Cover tidak tersedia";
+    const imageClass = item.imageClass ? ` ${escapeHtml(item.imageClass)}` : "";
     const cover = item.image
-      ? `<img class="game-result-image" loading="lazy" src="${escapeHtml(item.image)}" alt="${escapeHtml(imageAlt)}">`
+      ? `<img class="game-result-image${imageClass}" loading="lazy" referrerpolicy="no-referrer" src="${escapeHtml(item.image)}" alt="${escapeHtml(imageAlt)}">`
       : `<div class="noimg">${escapeHtml(noImageText)}</div>`;
     return `<article class="card" data-source-url="${escapeHtml(item.url || "")}">
       <div class="poster">${cover}</div>
       <div class="info">
         <div class="actual">${escapeHtml(item.title)}</div>
+        ${item.gameTitle ? `<div class="original">${escapeHtml(item.gameTitle)}</div>` : ""}
         ${item.description ? `<div class="original">${escapeHtml(item.description)}</div>` : ""}
         ${item.requestedTitle && item.requestedTitle !== item.title ? `<div class="original">${escapeHtml(item.requestedTitle)}</div>` : ""}
         <span class="tag">${escapeHtml(resultTag)}</span>
@@ -1364,7 +1416,7 @@ function refreshCharacterGameOptions() {
   gameSourceUrls.forEach(sourceUrl => {
     const option = document.createElement("option");
     option.value = sourceUrl;
-    option.textContent = sourceUrl;
+    option.textContent = getGameSourceDisplayName(parseGameSourceUrl(sourceUrl));
     option.title = sourceUrl;
     select.appendChild(option);
   });
@@ -1457,50 +1509,297 @@ function renderGameCoverResults() {
   renderGameCards("gameResults", items, "Tidak ada hasil yang cocok.");
 }
 
-async function getFandomCharacters(source) {
+async function requestWikiApi(source, params) {
+  let lastError = null;
+  for (const apiPath of getGameSourceApiPaths(source)) {
+    try {
+      const response = await fetch(`${source.origin}${apiPath}?${params}`);
+      if (!response.ok) {
+        lastError = new Error(`Wiki HTTP ${response.status}`);
+        continue;
+      }
+      const json = await response.json();
+      if (json.error) throw new Error(json.error.info || "Wiki menolak permintaan karakter.");
+      return json;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error("Wiki request failed.");
+}
+
+async function getWikiCharacters(source) {
   const characters = new Map();
-  const apiPaths = getGameSourceApiPaths(source);
-  let continuation = "";
-  do {
+  if (source.characterListPage) {
     const params = new URLSearchParams({
-      action:"query",
-      generator:"categorymembers",
-      gcmtitle:`Category:${source.characterCategory}`,
-      gcmnamespace:"0",
-      gcmlimit:"500",
-      prop:"pageimages|info",
-      inprop:"url",
-      piprop:"thumbnail",
-      pithumbsize:"1000",
+      action:"parse",
+      page:source.characterListPage,
+      prop:"text",
       format:"json",
       origin:"*"
     });
-    if (continuation) params.set("gcmcontinue", continuation);
-    let response = null;
-    for (const apiPath of apiPaths) {
-      response = await fetch(`${source.origin}${apiPath}?${params}`);
-      if (response.ok) break;
-    }
-    if (!response?.ok) throw new Error(`Fandom HTTP ${response?.status || "request failed"}`);
-    const json = await response.json();
-    if (json.error) throw new Error(json.error.info || "Fandom menolak pencarian kategori karakter.");
-
-    Object.values(json.query?.pages || {}).forEach(page => {
-      const title = page.title || "";
-      const pageKey = title.toLocaleLowerCase();
-      const indexPages = new Set(["character","characters","student","students","resonator","resonators","operator","operators"]);
-      if (!page.pageid || indexPages.has(pageKey)) return;
-      characters.set(page.pageid, {
-        id:page.pageid,
+    const json = await requestWikiApi(source, params);
+    const html = json.parse?.text?.["*"];
+    if (typeof html !== "string") throw new Error("Halaman daftar operator tidak berisi HTML yang dapat dibaca.");
+    const document = new DOMParser().parseFromString(html, "text/html");
+    const operatorCards = [...document.querySelectorAll(".operator-cargo-item")];
+    if (!operatorCards.length) throw new Error("Tidak ada operator yang ditemukan di halaman daftar wiki.");
+    const operators = operatorCards.flatMap(card => {
+      const link = card.querySelector(".character-tooltip a[href^='/wiki/']");
+      const title = card.dataset.name || link?.getAttribute("title") || "";
+      if (!title || !link) return [];
+      return [{
+        id:title,
         title,
+        description:`${card.dataset.class || "Operator"} • ${card.dataset.rarity || "?"}★`,
+        url:new URL(link.getAttribute("href"), source.origin).href,
+        sourceLabel:"Endfield Talos Wiki"
+      }];
+    });
+    const characterVariants = source.characterVariants || {};
+    const getSplashArtFileName = title => `${title} Splash Art.png`;
+    const imageFileNames = operators.flatMap(operator => characterVariants[operator.title]
+      ? characterVariants[operator.title].map(variant => variant.imageFile)
+      : [getSplashArtFileName(operator.title)]);
+    const imageParams = new URLSearchParams({
+      action:"query",
+      titles:imageFileNames.map(fileName => `File:${fileName}`).join("|"),
+      prop:"imageinfo",
+      iiprop:"url",
+      iiurlwidth:"1024",
+      format:"json",
+      origin:"*"
+    });
+    const imageJson = await requestWikiApi(source, imageParams);
+    const normalizeFileTitle = title => title.replace(/^File:/i, "").replace(/_/g, " ").toLocaleLowerCase();
+    const splashArts = new Map(Object.values(imageJson.query?.pages || {})
+      .flatMap(file => file.imageinfo?.[0]?.thumburl
+        ? [[normalizeFileTitle(file.title),file.imageinfo[0].thumburl]]
+        : []));
+    operators.forEach(operator => {
+      const variants = characterVariants[operator.title];
+      if (variants) {
+        variants.forEach(variant => {
+          const splashArt = splashArts.get(normalizeFileTitle(`File:${variant.imageFile}`));
+          characters.set(`${operator.id}-${variant.title}`, {
+            ...operator,
+            id:`${operator.id}-${variant.title}`,
+            title:variant.title,
+            image:splashArt || null
+          });
+        });
+        return;
+      }
+      const splashArt = splashArts.get(normalizeFileTitle(`File:${getSplashArtFileName(operator.title)}`));
+      characters.set(operator.id, {...operator,image:splashArt || null});
+    });
+    return [...characters.values()];
+  }
+
+  if (source.characterPage) {
+    const linkParams = new URLSearchParams({
+      action:"parse",
+      page:source.characterPage,
+      prop:"links",
+      format:"json",
+      origin:"*"
+    });
+    const linkJson = await requestWikiApi(source, linkParams);
+    const titles = [...new Set((linkJson.parse?.links || [])
+      .filter(link => link.ns === 0 && link.exists !== undefined)
+      .map(link => link["*"]))];
+    for (let offset = 0; offset < titles.length; offset += 50) {
+      const params = new URLSearchParams({
+        action:"query",
+        titles:titles.slice(offset, offset + 50).join("|"),
+        redirects:"1",
+        prop:"pageimages|info",
+        inprop:"url",
+        piprop:"thumbnail",
+        pithumbsize:"1000",
+        format:"json",
+        origin:"*"
+      });
+      const json = await requestWikiApi(source, params);
+      Object.values(json.query?.pages || {}).forEach(page => {
+        if (!page.pageid || page.missing !== undefined) return;
+        characters.set(page.pageid, {
+          id:page.pageid,
+          title:page.title || "",
+          description:"",
+          image:page.thumbnail?.source || null,
+          url:page.fullurl || `${source.origin}/wiki/${encodeURIComponent(page.title.replace(/ /g, "_"))}`,
+          sourceLabel:"Fandom Wiki"
+        });
+      });
+    }
+    return [...characters.values()];
+  }
+
+  const categories = source.characterCategories || [source.characterCategory];
+  const indexPages = new Set([
+    "agent","agent/list","agents","character","characters","constructs","factions",
+    "full ship list","npc","operator","operators","resonator","resonators","ship class","ship type",
+    "student","students"
+  ]);
+  categories.forEach(category => indexPages.add(category.toLocaleLowerCase()));
+  const normalizeCharacterTitle = title => title.replace(/_/g, " ").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+  const excludedTitles = new Set((source.characterExcludedTitles || []).map(normalizeCharacterTitle));
+  const excludedPageIds = new Set();
+  for (const excludedCategory of source.characterExcludedCategories || []) {
+    let exclusionContinuation = "";
+    do {
+      const params = new URLSearchParams({
+        action:"query",
+        list:"categorymembers",
+        cmtitle:`Category:${excludedCategory}`,
+        cmnamespace:"0",
+        cmlimit:"500",
+        format:"json",
+        origin:"*"
+      });
+      if (exclusionContinuation) params.set("cmcontinue", exclusionContinuation);
+      const json = await requestWikiApi(source, params);
+      (json.query?.categorymembers || []).forEach(page => excludedPageIds.add(page.pageid));
+      exclusionContinuation = json.continue?.cmcontinue || "";
+    } while (exclusionContinuation);
+  }
+  for (const category of categories) {
+    let continuation = "";
+    do {
+      const params = new URLSearchParams({
+        action:"query",
+        generator:"categorymembers",
+        gcmtitle:`Category:${category}`,
+        gcmnamespace:"0",
+        gcmlimit:"500",
+        prop:"pageimages|info",
+        inprop:"url",
+        piprop:"thumbnail",
+        pithumbsize:"1000",
+        format:"json",
+        origin:"*"
+      });
+      if (continuation) params.set("gcmcontinue", continuation);
+      const json = await requestWikiApi(source, params);
+
+      Object.values(json.query?.pages || {}).forEach(page => {
+        const title = page.title || "";
+        const pageKey = title.toLocaleLowerCase();
+        const isExcludedTitle = (source.characterExcludedTitlePatterns || []).some(pattern => pattern.test(title));
+        const isExcludedImage = (source.characterExcludedImagePatterns || [])
+          .some(pattern => pattern.test(page.thumbnail?.source || ""));
+        const isExcludedSubpage = title.includes("/") && !source.characterIncludeSubpages;
+        if (!page.pageid || indexPages.has(pageKey) || isExcludedSubpage || isExcludedTitle || isExcludedImage ||
+          excludedTitles.has(normalizeCharacterTitle(title)) || excludedPageIds.has(page.pageid)) return;
+        characters.set(page.pageid, {
+          id:page.pageid,
+          title,
+          description:"",
+          image:page.thumbnail?.source || null,
+          url:page.fullurl || `${source.origin}/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`,
+          sourceLabel:source.isFandom ? "Fandom Wiki" : "Wiki"
+        });
+      });
+      continuation = json.continue?.gcmcontinue || "";
+    } while (continuation);
+  }
+  if (source.characterPortraits) {
+    const portraitNames = new Map();
+    const portraitFileNames = [...new Set([...characters.values()].flatMap(character => {
+      const variantMatch = character.title.match(/^(.+?)\s*\(([^()]*)\)\s*$/);
+      const baseName = (variantMatch ? variantMatch[1] : character.title).trim();
+      const givenName = baseName.split(/\s+/).pop();
+      if (!givenName) return [];
+      const variantName = variantMatch
+        ? variantMatch[2].replace(/\bver\.?$/i, "").trim()
+        : "";
+      const defaultPortrait = `${givenName} Portrait.png`;
+      const variantPortrait = variantName ? `${givenName} ${variantName} Portrait.png` : "";
+      portraitNames.set(character.id, {defaultPortrait,variantPortrait});
+      return [defaultPortrait,variantPortrait].filter(Boolean);
+    }))];
+    const portraits = new Map();
+    for (let offset = 0; offset < portraitFileNames.length; offset += 50) {
+      const params = new URLSearchParams({
+        action:"query",
+        titles:portraitFileNames.slice(offset, offset + 50).map(fileName => `File:${fileName}`).join("|"),
+        prop:"imageinfo",
+        iiprop:"url",
+        iiurlwidth:"1024",
+        format:"json",
+        origin:"*"
+      });
+      const json = await requestWikiApi(source, params);
+      Object.values(json.query?.pages || {}).forEach(file => {
+        const image = file.imageinfo?.[0]?.thumburl;
+        if (image && !/\bmask\b/i.test(file.title)) {
+          portraits.set(file.title.replace(/^File:/i, "").replace(/_/g, " ").toLocaleLowerCase(), image);
+        }
+      });
+    }
+    characters.forEach(character => {
+      const names = portraitNames.get(character.id);
+      if (!names) {
+        character.image = null;
+        return;
+      }
+      const image = (names.variantPortrait && portraits.get(names.variantPortrait.toLocaleLowerCase()))
+        || portraits.get(names.defaultPortrait.toLocaleLowerCase());
+      character.image = image || null;
+    });
+  }
+  if (source.characterImageFiles || source.characterVariants) {
+    const characterImageFiles = source.characterImageFiles || {};
+    const characterVariants = source.characterVariants || {};
+    const fileNames = [
+      ...Object.values(characterImageFiles),
+      ...Object.values(characterVariants).flatMap(variants => variants.map(variant => variant.imageFile))
+    ];
+    const params = new URLSearchParams({
+      action:"query",
+      titles:fileNames.map(fileName => `File:${fileName}`).join("|"),
+      prop:"imageinfo",
+      iiprop:"url",
+      iiurlwidth:"1024",
+      format:"json",
+      origin:"*"
+    });
+    const json = await requestWikiApi(source, params);
+    const normalizeFileTitle = title => title.replace(/^File:/i, "").replace(/_/g, " ").toLocaleLowerCase();
+    const images = new Map(Object.values(json.query?.pages || {})
+      .flatMap(file => file.imageinfo?.[0]?.thumburl
+        ? [[normalizeFileTitle(file.title),file.imageinfo[0].thumburl]]
+        : []));
+    Object.entries(characterImageFiles).forEach(([characterTitle,fileName]) => {
+      const character = [...characters.values()]
+        .find(item => item.title.toLocaleLowerCase() === characterTitle.toLocaleLowerCase());
+      const image = images.get(normalizeFileTitle(`File:${fileName}`));
+      if (character && image) character.image = image;
+    });
+    Object.entries(characterVariants).forEach(([characterTitle,variants]) => {
+      const character = [...characters.values()]
+        .find(item => item.title.toLocaleLowerCase() === characterTitle.toLocaleLowerCase());
+      const base = character || {
+        id:characterTitle,
+        title:characterTitle,
         description:"",
-        image:page.thumbnail?.source || null,
-        url:page.fullurl || `${source.origin}/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`,
+        image:null,
+        url:`${source.origin}/wiki/${encodeURIComponent(characterTitle.replace(/ /g, "_"))}`,
         sourceLabel:source.isFandom ? "Fandom Wiki" : "Wiki"
+      };
+      if (character) characters.delete(character.id);
+      variants.forEach(variant => {
+        const image = images.get(normalizeFileTitle(`File:${variant.imageFile}`));
+        characters.set(`${base.id}-${variant.title}`, {
+          ...base,
+          id:`${base.id}-${variant.title}`,
+          title:variant.title,
+          image:image || base.image
+        });
       });
     });
-    continuation = json.continue?.gcmcontinue || "";
-  } while (continuation);
+  }
   return [...characters.values()];
 }
 
@@ -1510,9 +1809,8 @@ function normalizeSourceSearch(value) {
 
 function getGameSourceSearchText(sourceUrl) {
   const source = parseGameSourceUrl(sourceUrl);
-  const knownNames = Object.entries(gameWikiSources)
-    .filter(([,wiki]) => source.host === `${wiki.host}.fandom.com`)
-    .flatMap(([gameTitle,wiki]) => [gameTitle,...wiki.aliases]);
+  const knownGame = getGameWikiEntry(source.host);
+  const knownNames = knownGame ? [knownGame[0],...knownGame[1].aliases] : [];
   const searchAliases = gameSourceSearchAliases[source.host] || [];
   return normalizeSourceSearch(`${source.host} ${source.pageTitle} ${knownNames.join(" ")} ${searchAliases.join(" ")}`);
 }
@@ -1676,7 +1974,12 @@ async function scanGameSources() {
 }
 
 async function loadDefaultGameSources() {
-  if (!["http:","https:"].includes(location.protocol)) return;
+  if (!["http:","https:"].includes(location.protocol)) {
+    if (location.protocol === "file:") {
+      $("status").textContent = "Mode file:// tidak bisa memuat list_game.txt otomatis. Buka melalui localhost atau pilih file TXT secara manual.";
+    }
+    return;
+  }
   try {
     const response = await fetch("./list_game.txt", {cache:"no-store"});
     if (!response.ok) throw new Error(`list_game.txt gagal dimuat (HTTP ${response.status}).`);
@@ -1703,6 +2006,39 @@ async function loadDefaultGameSources() {
   }
 }
 
+async function getMappedGameCharacters(wikiSource, knownSource) {
+  const characters = await getWikiCharacters({
+    ...wikiSource,
+    characterCategory:knownSource.characterCategory,
+    characterCategories:knownSource.characterCategories,
+    characterIncludeSubpages:knownSource.characterIncludeSubpages,
+    characterExcludedCategories:knownSource.characterExcludedCategories,
+    characterExcludedTitles:knownSource.characterExcludedTitles,
+    characterPage:knownSource.characterPage,
+    characterListPage:knownSource.characterListPage,
+    characterPortraits:knownSource.characterPortraits,
+    characterExcludedTitlePatterns:knownSource.characterExcludedTitlePatterns,
+    characterExcludedImagePatterns:knownSource.characterExcludedImagePatterns,
+    characterImageFiles:knownSource.characterImageFiles,
+    characterVariants:knownSource.characterVariants
+  });
+  const charactersToDisplay = knownSource.characterRequireImage
+    ? characters.filter(character => character.image)
+    : characters;
+  if (wikiSource.host === "wutheringwaves.fandom.com") {
+    return charactersToDisplay.map(character => ({
+      ...character,
+      imageClass:character.title.toLocaleLowerCase() === "rover" ? "" : "wuthering-character-image"
+    }));
+  }
+  if (knownSource.characterPortraits) {
+    return charactersToDisplay.map(character => ({...character,imageClass:"blue-archive-character-image"}));
+  }
+  return knownSource.characterImageClass
+    ? charactersToDisplay.map(character => ({...character,imageClass:knownSource.characterImageClass}))
+    : charactersToDisplay;
+}
+
 async function findGameCharacters() {
   const sourceUrl = $("characterGameSelect").value;
   const button = $("findGameCharactersBtn");
@@ -1715,16 +2051,18 @@ async function findGameCharacters() {
   $("gameCharacterResults").innerHTML = '<div class="empty">Memuat daftar karakter dari wiki game...</div>';
   try {
     const wikiSource = parseGameSourceUrl(sourceUrl);
-    const mappedFandom = Object.entries(gameWikiSources)
-      .find(([,knownSource]) => wikiSource.host === `${knownSource.host}.fandom.com`);
-    if (mappedFandom) {
-      const [gameTitle,knownSource] = mappedFandom;
-      const characters = await getFandomCharacters({
-        ...wikiSource,
-        characterCategory:knownSource.characterCategory
-      });
-      renderGameCards("gameCharacterResults", characters, `Kategori ${knownSource.characterCategory} kosong atau belum tersedia di Fandom Wiki.`);
-      $("status").textContent = `${characters.length} karakter dimuat dari kategori ${knownSource.characterCategory} di Fandom Wiki ${gameTitle}.`;
+    const mappedGame = getGameWikiEntry(wikiSource.host);
+    if (mappedGame) {
+      const [gameTitle,knownSource] = mappedGame;
+      const displayedCharacters = await getMappedGameCharacters(wikiSource, knownSource);
+      const categories = knownSource.characterCategories || (knownSource.characterCategory ? [knownSource.characterCategory] : []);
+      const sourceDescription = knownSource.characterListPage
+        ? `daftar ${knownSource.characterListPage}`
+        : knownSource.characterPage
+        ? `halaman ${knownSource.characterPage}`
+        : `kategori ${categories.join(", ")}`;
+      renderGameCards("gameCharacterResults", displayedCharacters, `Tidak ada karakter pada ${sourceDescription} di ${knownSource.wikiTitle}.`);
+      $("status").textContent = `${displayedCharacters.length} karakter dimuat dari ${sourceDescription} di ${knownSource.wikiTitle}.`;
       return;
     }
 
@@ -1800,8 +2138,92 @@ async function findGameCharacters() {
   }
 }
 
+function createAllGameCharacterJson() {
+  return {
+    count:allGameCharacterResults.length,
+    characters:allGameCharacterResults,
+    errors:allGameCharacterErrors
+  };
+}
+
+function renderAllGameCharacterJson() {
+  const payload = createAllGameCharacterJson();
+  const hasResults = payload.count > 0 || payload.errors.length > 0 || allGameCharactersLoaded;
+  $("allGameCharacterJsonPanel").hidden = !hasResults;
+  $("allGameCharacterJsonTitle").textContent =
+    `JSON semua karakter game — ${payload.count} karakter, ${payload.errors.length} sumber gagal`;
+  $("allGameCharacterJsonOutput").value = JSON.stringify(payload, null, 2);
+  const canExport = allGameCharactersLoaded && !$("loadAllGameCharactersBtn").disabled;
+  $("copyAllGameCharacterJsonBtn").disabled = !canExport;
+  $("downloadAllGameCharacterJsonBtn").disabled = !canExport;
+}
+
+function renderAllGameCharacterResults() {
+  const query = $("allGameCharactersFilter").value.toLocaleLowerCase().trim();
+  const items = allGameCharacterResults.filter(character =>
+    `${character.gameTitle} ${character.title}`.toLocaleLowerCase().includes(query));
+  renderGameCards("allGameCharacterResults", items, "Tidak ada karakter yang cocok dengan filter.");
+  if (allGameCharacterErrors.length) {
+    $("allGameCharacterResults").insertAdjacentHTML("beforeend", allGameCharacterErrors.map(item =>
+      `<div class="empty" role="alert"><strong>${escapeHtml(item.gameTitle)}</strong>: ${escapeHtml(item.message)}</div>`
+    ).join(""));
+  }
+}
+
+async function loadAllGameCharacters() {
+  const button = $("loadAllGameCharactersBtn");
+  if (!gameSourceUrls.length) {
+    $("status").textContent = "Muat list_game.txt sebelum mengambil karakter dari semua game.";
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Memuat karakter...";
+  allGameCharacterResults = [];
+  allGameCharacterErrors = [];
+  allGameCharactersLoaded = false;
+  renderAllGameCharacterJson();
+  $("allGameCharactersProgress").value = 0;
+  $("allGameCharactersProgress").max = gameSourceUrls.length;
+  $("allGameCharacterResults").innerHTML = '<div class="empty">Memuat karakter dari semua game...</div>';
+
+  let loadedGames = 0;
+  try {
+    for (let index = 0; index < gameSourceUrls.length; index++) {
+      const sourceUrl = gameSourceUrls[index];
+      let gameTitle = sourceUrl;
+      $("status").textContent = `Memuat karakter game ${index + 1}/${gameSourceUrls.length}...`;
+      try {
+        const wikiSource = parseGameSourceUrl(sourceUrl);
+        gameTitle = getGameSourceDisplayName(wikiSource);
+        const mappedGame = getGameWikiEntry(wikiSource.host);
+        if (!mappedGame) {
+          throw new Error(`Pemetaan karakter belum tersedia untuk ${gameTitle}.`);
+        }
+        const [mappedGameTitle,knownSource] = mappedGame;
+        gameTitle = mappedGameTitle;
+        const characters = (await getMappedGameCharacters(wikiSource, knownSource))
+          .filter(character => character.image);
+        allGameCharacterResults.push(...characters.map(character => ({...character,gameTitle})));
+        loadedGames++;
+      } catch (error) {
+        console.error(`Karakter dari ${gameTitle} gagal dimuat:`, error);
+        allGameCharacterErrors.push({gameTitle,message:error.message});
+      }
+      $("allGameCharactersProgress").value = index + 1;
+      renderAllGameCharacterResults();
+    }
+    allGameCharactersLoaded = true;
+    $("status").textContent = `Selesai: ${allGameCharacterResults.length} karakter bergambar dimuat dari ${loadedGames}/${gameSourceUrls.length} game; ${allGameCharacterErrors.length} game gagal.`;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Ambil ulang karakter semua game";
+    renderAllGameCharacterJson();
+  }
+}
+
 function switchTab(tabName) {
-  ["main","keyword","character","gameMain","gameKeyword","gameCharacter"].forEach(name => {
+  ["main","keyword","character","gameMain","gameKeyword","gameCharacter","allGameCharacters"].forEach(name => {
     const active = name === tabName;
     $(`${name}Tab`).classList.toggle("active", active);
     $(`${name}Tab`).setAttribute("aria-selected", String(active));
@@ -1815,6 +2237,7 @@ $("characterTab").addEventListener("click", () => switchTab("character"));
 $("gameMainTab").addEventListener("click", () => switchTab("gameMain"));
 $("gameKeywordTab").addEventListener("click", () => switchTab("gameKeyword"));
 $("gameCharacterTab").addEventListener("click", () => switchTab("gameCharacter"));
+$("allGameCharactersTab").addEventListener("click", () => switchTab("allGameCharacters"));
 $("startBtn").addEventListener("click", startSearch);
 $("loadTxtBtn").addEventListener("click", loadAnimeTxt);
 $("keywordBtn").addEventListener("click", startKeywordSearch);
@@ -1917,6 +2340,29 @@ $("gameKeywordInput").addEventListener("keydown", event => {
   if (event.key === "Enter") searchGameKeyword();
 });
 $("findGameCharactersBtn").addEventListener("click", findGameCharacters);
+$("loadAllGameCharactersBtn").addEventListener("click", loadAllGameCharacters);
+$("allGameCharactersFilter").addEventListener("input", renderAllGameCharacterResults);
+$("copyAllGameCharacterJsonBtn").addEventListener("click", async () => {
+  const output = $("allGameCharacterJsonOutput");
+  try {
+    await navigator.clipboard.writeText(output.value);
+  } catch (error) {
+    output.select();
+    if (!document.execCommand("copy")) {
+      $("status").textContent = `Gagal menyalin JSON: ${error.message}`;
+      return;
+    }
+  }
+  $("status").textContent = "JSON semua karakter game berhasil disalin.";
+});
+$("downloadAllGameCharacterJsonBtn").addEventListener("click", () => {
+  if (!allGameCharactersLoaded) {
+    $("status").textContent = "Tunggu hingga pemuatan semua karakter game selesai sebelum menyimpan JSON.";
+    return;
+  }
+  downloadTextFile($("allGameCharacterJsonOutput").value, "listchar.json", "application/json;charset=utf-8");
+  $("status").textContent = `JSON ${allGameCharacterResults.length} karakter game berhasil disimpan sebagai listchar.json.`;
+});
 refreshCharacterGameOptions();
 $("loadGameTxtBtn").addEventListener("click", loadGameTxt);
 $("downloadGameTxtBtn").addEventListener("click", downloadGameTxt);
